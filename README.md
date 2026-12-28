@@ -1,397 +1,172 @@
-<div align="center">
-<h1>
-  Stoat Self-Hosted
-  
-  [![Stars](https://img.shields.io/github/stars/stoatchat/self-hosted?style=flat-square&logoColor=white)](https://github.com/stoatchat/self-hosted/stargazers)
-  [![Forks](https://img.shields.io/github/forks/stoatchat/self-hosted?style=flat-square&logoColor=white)](https://github.com/stoatchat/self-hosted/network/members)
-  [![Pull Requests](https://img.shields.io/github/issues-pr/stoatchat/self-hosted?style=flat-square&logoColor=white)](https://github.com/stoatchat/self-hosted/pulls)
-  [![Issues](https://img.shields.io/github/issues/stoatchat/self-hosted?style=flat-square&logoColor=white)](https://github.com/stoatchat/self-hosted/issues)
-  [![Contributors](https://img.shields.io/github/contributors/stoatchat/self-hosted?style=flat-square&logoColor=white)](https://github.com/stoatchat/self-hosted/graphs/contributors)
-  [![License](https://img.shields.io/github/license/stoatchat/self-hosted?style=flat-square&logoColor=white)](https://github.com/stoatchat/self-hosted/blob/main/LICENSE)
-</h1>
-Self-hosting Stoat using Docker
-</div>
-<br/>
+# ChaiM
 
-This repository contains configurations and instructions that can be used for deploying a full instance of Stoat, including the back-end, web front-end, file server, and metadata and image proxy.
+An independent, self-hosted chat and communications application built with
+React, Next.js, TypeScript and Go.
 
-## Table of Contents
+**[Open the local app](http://127.0.0.1:3210)** |
+[Testing instructions](TESTING_INSTRUCTIONS.md) |
+[Project map](PROJECT_MAP.md) |
+[Numbered screen map](COMPONENT_MAP.md)
 
-- [Disclaimers and Information](#disclaimers-and-information)
-- [Deployment](#deployment)
-  - [Securing your server](#securing-your-server)
-  - [Configuring your domain](#configuring-your-domain)
-  - [Install Required Dependencies](#install-required-dependencies)
-- [Configuration](#configuration)
-- [Updating](#updating)
-- [Additional Notes](#additional-notes)
-  - [Placing Behind Another Reverse-Proxy or Another Port](#placing-behind-another-reverse-proxy-or-another-port)
-  - [Insecurely Expose the Database](#insecurely-expose-the-database)
-  - [Mongo Compatibility](#mongo-compatibility)
-  - [KeyDB Compatibility](#keydb-compatibility)
-  - [Why ports 7881 and 50000-50100/udp aren't in the Caddyfile](#why-ports-7881-and-50000-50100udp-arent-in-the-caddyfile)
-  - [Getting kicked on video enabled instances when turning on video](#getting-kicked-on-video-enabled-instances-when-turning-on-video)
-- [Notices](#notices)
-- [Security Advisories](#security-advisories)
-- [Guides](Guides.md)
+## About ChaiM
 
-## Disclaimers and Information
+ChaiM provides servers, text channels, direct and group conversations, friends,
+file sharing, reactions and voice/video calls. The current version is a working
+local first version intended for development and testing.
 
-> [!WARNING]
-> If you are updating an instance from before February 28, 2026, please consult the [notices section](#notices) at the bottom.
+It does not require a Stoat service or Stoat account.
+
+## Technology
+
+| Area | Technology |
+| --- | --- |
+| Interface | React 19 and TypeScript |
+| Frontend framework | Next.js 16 |
+| Backend and API | Go 1.26 |
+| Persistent data | PostgreSQL |
+| Live updates | Redis and WebSockets |
+| Voice, video and screen sharing | LiveKit |
+| Local deployment | Docker Compose |
+
+Next.js creates a static frontend build. The Go application serves that build
+and the API from the same address, so there is no separate Node.js web server in
+the running ChaiM stack.
+
+## Start ChaiM
+
+### Requirements
+
+- Windows with PowerShell
+- Docker Desktop running with Linux containers
+
+From the repository root, run:
+
+```powershell
+$env:Path = "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin;$env:Path"
+docker compose -f infrastructure\compose.yml up -d --build --wait
+```
+
+Then open [http://127.0.0.1:3210](http://127.0.0.1:3210).
+
+The first account registered becomes the owner of **ChaiM Commons**. New
+accounts begin as members of that server. See
+[TESTING_INSTRUCTIONS.md](TESTING_INSTRUCTIONS.md) for the walkthrough.
 
 > [!IMPORTANT]
-> A list of security advisories is [provided at the bottom](#security-advisories).
+> Always include `-f infrastructure\compose.yml`. The Compose file at the
+> repository root belongs to the previous Stoat installation and is not the
+> ChaiM deployment.
 
-> [!NOTE]
-> Currently, most official clients do not support self-hosted instances. The web client works well, and when you use the [PWA](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/What_is_a_progressive_web_app) the experience is close to a native app. For more instructions regarding clients please see the [Guides](Guides.md) section of the readme.
+To stop ChaiM while preserving accounts, messages, uploads and generated
+credentials:
 
-> [!NOTE]
-> Please consult _[What can I do with Stoat and how do I self-host?](https://developers.stoat.chat/faq)_ on our developer site for information about licensing and brand use.
-
-> [!TIP]
-> For guides on how to perform common configuration alterations like using NGINX or setting your instance to invite only, see the [Guides](Guides.md) section of the readme.
-
-## Deployment
-
-To get started, find yourself a suitable server to deploy onto, we recommend starting with at least 2 vCPUs and 2 GB of memory.
-
-> [!TIP]
->
-> **We've partnered with Hostinger to bring you a 20% discount off VPS hosting!**
->
-> 👉 https://www.hostinger.com/vps-hosting?REFERRALCODE=REVOLTCHAT
->
-> We recommend using the _KVM 2_ plan at minimum!\
-> Our testing environment for self-hosted currently sits on a KVM 2 instance, and we are happy to assist with issues.
-
-The instructions going forward will use Hostinger as an example hosting platform, but you should be able to adapt these to other platforms as necessary. There are important details throughout.
-
-![Select the location](.github/guide/hostinger-1.location.webp)
-
-When asked, choose **Ubuntu Server** as your operating system; this is used by us in production, and we recommend its use.
-
-![Select the operating system](.github/guide/hostinger-2.os.webp)
-
-If you've chosen to go with Hostinger, they include integrated malware scanning, which may be of interest:
-
-![Consider malware scanning](.github/guide/hostinger-3.malware.webp)
-
-You should set a secure root password for login (_or disable password login after setup, which is explained later! but you shouldn't make the password trivial until after this is secured at least!_) and we recommend that you configure an SSH key:
-
-![Configuration unfilled](.github/guide/hostinger-4.configuration.webp)
-![Configuration filled](.github/guide/hostinger-5.configuration.webp)
-
-Make sure to confirm everything is correct!
-
-![Confirmation](.github/guide/hostinger-6.complete.webp)
-
-Wait for your VPS to be created...
-
-| ![Wait for creation](.github/guide/hostinger-7.wait.webp) | ![Wait for creation](.github/guide/hostinger-8.connect.webp) |
-| --------------------------------------------------------- | ------------------------------------------------------------ |
-
-After installation, SSH into the machine:
-
-```bash
-# use the provided IP address to connect:
-ssh root@<ip address>
-# .. if you have a SSH key configured
-ssh root@<ip address> -i path/to/id_rsa
+```powershell
+docker compose -f infrastructure\compose.yml stop
 ```
 
-### Securing your server
+Do not remove the ChaiM Docker volumes unless you intentionally want to erase
+the local data.
 
-```bash
-# update the system
-apt-get update && apt-get upgrade -y
+## Project structure
 
-# configure firewall
-ufw allow ssh
-ufw allow http
-ufw allow https
-ufw allow 7881/tcp
-ufw allow 50000:50100/udp
-ufw default deny
-ufw enable
-
-# if you have configured an SSH key, disable password authentication:
-sudo sed -E -i 's|^#?(PasswordAuthentication)\s.*|\1 no|' /etc/ssh/sshd_config
-if ! grep '^PasswordAuthentication\s' /etc/ssh/sshd_config; then echo 'PasswordAuthentication no' |sudo tee -a /etc/ssh/sshd_config; fi
-
-# reboot to apply changes
-reboot
+```text
+ChaiM
+|-- frontend/        React, Next.js and browser tests
+|-- backend/         Go server, API and database schema
+|-- infrastructure/  ChaiM Docker and LiveKit configuration
+|-- PROJECT_MAP.md   Plain-English architecture map
+|-- COMPONENT_MAP.md Numbered interface map
+`-- TESTING_INSTRUCTIONS.md
 ```
 
-> [!NOTE]
-> If you are using another cloud provider, or you are doing this on a physical machine, you will need to forward ports 80, 443, 7881 and 50000-50100/udp.
+The old Stoat deployment files remain in the repository root for historical
+reference. They are not used by the ChaiM commands above. The previous `main`
+history is also preserved on the `origin` branch.
 
-### Configuring your domain
+## Current features
 
-Your system is now ready to proceed with installation, but before we continue, you should configure your domain.
+- Registration, login, sessions and profile editing
+- Servers, channels and invitation codes
+- Owner, moderator and member roles
+- Persistent, live channel messages
+- Message editing, deletion and reactions
+- Unread message counts
+- Friends, private chats and named group conversations
+- File and local GIF uploads
+- Emoji picker
+- Voice, camera and screen-sharing calls
+- Message search within loaded history
+- Browser notifications while the app is open
+- Daylight, Midnight and High Contrast themes
+- Responsive layout and keyboard-accessible message entry
 
-![Cloudflare DNS configuration](.github/guide/cloudflare-dns.webp)
+## Known limits
 
-Your domain (or a subdomain) should point to the server's IP (A and AAAA records) or CNAME to the hostname provided.
+This version is not production-ready and does not yet provide complete feature
+parity with established chat platforms. Important gaps include:
 
-### Install required dependencies
+- Password recovery, email verification and multi-factor authentication
+- Custom roles and granular channel permissions
+- Channel categories
+- Full-history search
+- User blocking and advanced group administration
+- Online GIF search, custom emoji and automated file scanning
+- Remote-network call verification and production call configuration
+- Push notifications while ChaiM is closed
+- Comprehensive moderation logs and site administration
+- Production security review, HTTPS, backups and public deployment testing
 
+Use [TESTING_INSTRUCTIONS.md](TESTING_INSTRUCTIONS.md) for the current test
+scope and limitations.
 
-```bash
-# ensure Git is installed
-apt-get update
-apt-get install ca-certificates curl git micro
+## Making a focused change
+
+The project is organized so a request can identify one screen area or behavior
+without changing the rest of the application.
+
+1. Use [COMPONENT_MAP.md](COMPONENT_MAP.md) for interface elements.
+2. Use [PROJECT_MAP.md](PROJECT_MAP.md) for application behavior and services.
+3. Describe one change and what must stay the same.
+4. Ask for the target, affected files, side effects and verification plan.
+5. Approve only that plan before edits begin.
+
+For example:
+
+> In **05B Message Input** on desktop, show two visible lines instead of one.
+> Keep the attachment and send buttons where they are. Do not change Enter or
+> the mobile layout. Show me the plan before editing.
+
+Repository-specific assistant guidance is kept in
+[.github/copilot-instructions.md](.github/copilot-instructions.md).
+
+## Development checks
+
+Frontend checks:
+
+```powershell
+npm.cmd --prefix frontend run typecheck
+npm.cmd --prefix frontend run build
 ```
 
-> [!NOTE]
-> Installing docker is different per platform and this guide only covers installing on Ubuntu Server. You can find more about installing docker on other platforms [here](https://docs.docker.com/engine/install/).
+The Playwright browser suite creates accounts, messages and files:
 
-```bash
-# install docker
-install -m 0755 -d /etc/apt/keyrings
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-chmod a+r /etc/apt/keyrings/docker.asc
-
-echo \
-  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
-  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
-  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
-
-apt-get update
-apt-get install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```powershell
+npm.cmd --prefix frontend test
 ```
 
-## Configuration
+Only run that suite against a disposable ChaiM instance, not the personal local
+installation. The isolated test procedure is documented in
+[TESTING_INSTRUCTIONS.md](TESTING_INSTRUCTIONS.md).
 
-Now, we can pull in the configuration for Stoat:
+## Data and credentials
 
-```bash
-git clone https://github.com/stoatchat/self-hosted stoat
-cd stoat
-```
+Local application data lives in Docker volumes. ChaiM stores passwords using
+bcrypt, uses HTTP-only cookies and creates server-side sessions. Generated
+service credentials and call keys are also kept in Docker volumes.
 
-Generate a configuration file by running:
+Do not commit private configuration, credentials, database dumps, session
+cookies, invitation codes or personal messages.
 
-```bash
-chmod +x ./generate_config.sh
-./generate_config.sh your.domain
-```
+## License
 
-The generate_config.sh script will create the neccessary secrets required to create a Stoat instance, and the secrets will be inserted into a file named `secrets.env`. You should back up this file, as losing it may result in you losing access to all files on your Stoat instance.
-
-You can find [more options here](https://github.com/stoatchat/stoatchat/blob/main/crates/core/config/Revolt.toml), some noteworthy configuration options:
-
-- Email verification
-- Captcha
-- A custom S3 server
-- iOS & Android notifications (Requires Apple/Google developer accounts)
-
-If you'd like to edit the configuration, just run:
-
-```bash
-micro Revolt.toml
-```
-
-Finally, we can start up Stoat. First, run it in the foreground with:
-
-```bash
-docker compose up
-```
-
-If it runs without any critical errors, you can stop it with <kbd>Ctrl</kbd> + <kbd>C</kbd> and run it detached (in the background) by appending `-d`.
-
-```bash
-docker compose up -d
-```
-
-## Updating
-
-Before updating, ensure you consult the notices at the top of this README, **as well as** [the notices](#notices) at the bottom, to check if there are any important changes to be aware of.
-
-Pull the latest version of this repository:
-
-```bash
-git pull
-```
-
-Ensure that your secrets in `Revolt.toml` and `secrets.env` match. If your secrets don't match, copy the secrets from `Revolt.toml` to `secrets.env`. The following step will **overwrite** your existing configuration. If you have custom configuration settings you will need to copy them over afterwards. Alternatively, you can forgo running the configurator, but you may miss out on new features.
-
-Run the configuration script with your domain and pass the overwrite flag:
-
-```bash
-./generate_config.sh --overwrite your.domain
-```
-
-Then pull all the latest images:
-
-```bash
-docker compose pull
-```
-
-Then restart the services:
-
-```bash
-docker compose up -d
-```
-
-## Additional Notes
-
-### Placing Behind Another Reverse-Proxy or Another Port
-
-During configuration using `generate_config.sh` you will be asked if you'd like to place Stoat behind another reverse proxy. Enter `y` to configure for reverse proxy. This will expose your caddy on port 8880, and you can reverse proxy to <http://localhost:8880>
-
-See [guides](Guides.md) for more information about placing Stoat behind other reverse proxies.
-
-### Insecurely Expose the Database
-
-You can insecurely expose the database by adding a port definition:
-
-```yml
-# compose.override.yml
-services:
-  database:
-    ports:
-      - "27017:27017"
-```
-
-Docker will bypass your ufw rules when you do this. This means that if the port is open, the database will be publically accessible and anyone will be able to modify it.
-
-### Mongo Compatibility
-
-Older processors may not support the latest MongoDB version; you may pin to MongoDB 4.4 and update the healthcheck as such:
-
-```yml
-# compose.override.yml
-services:
-  database:
-    image: mongo:4.4
-    . . .
-    healthcheck:
-      test: echo 'db.runCommand("ping").ok' | mongo localhost:27017/test --quiet
-      . . .
-```
-
-### KeyDB Compatibility
-
-Some systems (including ARM systems) may not support the latest KeyDB version; you may use redis or valkey instead as such:
-
-```yml
-# compose.override.yml
-services:
-  redis:
-    image: valkey/valkey:8
-```
-
-### Why ports 7881 and 50000-50100/udp aren't in the Caddyfile
-
-Livekit requires ports 7881/tcp and 50000-50100/udp to be openly accessible on the internet. These ports are used for the RTC protocol. Caddy does not support RTC without significant configuration changes that are out of scope of this repo.
-
-### Getting kicked on video enabled instances when turning on video
-
-Due to an incomplete implementation, Stoat will kick any user that attempts to stream a video that is larger than the maximum size defined in `Revolt.toml`. If you would like to increase the maximum size allowed on your Stoat instance, you can do so by modifying the `video_resolution` field under `[features.limits.new_user]` and `[features.limits.default]` to a larger value in your `Revolt.toml`. For example, 4k would be : `[3996, 2160]`.
-
-## Notices
-
-<details>
-<summary>If you deployed Stoat before October 5, 2025...</summary>
-
-> If you deployed Stoat before [2022-10-29](https://github.com/minio/docs/issues/624#issuecomment-1296608406), you may have to tag the `minio` image release if it's configured in "fs" mode.
->
-> ```yml
-> image: minio/minio:RELEASE.2022-10-24T18-35-07Z
-> ```
-
-> If you deployed Stoat before [2023-04-21](https://github.com/stoatchat/stoatchat/commit/32542a822e3de0fc8cc7b29af46c54a9284ee2de), you may have to flush your Redis database.
->
-> ```bash
-> # for stock Redis and older KeyDB images:
-> docker compose exec redis redis-cli
-> # ...or for newer KeyDB images:
-> docker compose exec redis keydb-cli
->
-> # then run:
-> FLUSHDB
-> ```
-
-> As of 30th September 2024, Autumn has undergone a major refactor, which requires a manual migration.
->
-> To begin, add a temporary container that we can work from:
->
-> ```yml
-> # compose.override.yml
-> services:
->   migration:
->     image: node:21
->     volumes:
->       - ./migrations:/cwd
->     command: "bash -c 'while true; do sleep 86400; done'"
-> ```
->
-> Then switch to the shell:
->
-> ```bash
-> docker compose up -d database migration
-> docker compose exec migration bash
-> ```
->
-> Now we can run the migration:
->
-> ```bash
-> cd /cwd
-> npm i mongodb
-> node ./20240929-autumn-rewrite.mjs
-> ```
-
-> As of November 28, 2024, the following breaking changes have been applied:
->
-> - Rename config section `api.vapid` -> `pushd.vapid`
-> - Rename config section `api.fcm` -> `pushd.fcm`
-> - Rename config section `api.apn` -> `pushd.apn`
->
-> These will NOT automatically be applied to your config and must be changed/added manually.
->
-> The following components have been added to the compose file:
->
-> - Added `rabbit` (RabbitMQ) and `pushd` (Stoat push daemon)
-
-> As of October 5, 2025, the following breaking changes have been applied:
->
-> - Rename docker compose project from revolt to stoat
->
-> These will NOT automatically be applied to your environment.
->
-> You must run the environment with the old revolt name to apply the update. After you run `docker compose pull` during the upgrade procedure, you must run `docker compose -p revolt down`. You may then continue with the upgrade procedure.
-</details>
-
-<br />
-
-> [!IMPORTANT]
-> As of February 28, 2026, the configuration script will load secrets into `secrets.env`. You must copy your existing secrets into secrets.env to prevent `generate_config.sh` from overwriting your secrets. If your secrets are overwritten you will lose access to all files on your Stoat instance.
->
-> Copy secrets.env.example to secrets.env
->
-> ```bash
-> cp secrets.env.example secrets.env
-> ```
->
-> Begin the process of copying  your secrets to secrets.env. You can view where each secret is located by reading the `secrets.env` file. Open the file with micro and read the instructions.
->
-> ```bash
-> micro secrets.env
-> ```
->
-> All of your secrets can be found in `Revolt.toml` and should be copied to your `secrets.env` file. After all 5 secrets are copied over, you are safe to run `generate_config.sh` to get new configuration options.
-
-> [!IMPORTANT]
-> If you deployed Stoat before September 17th 2026 your minio environment will automatically migrate to silo. Stoat maintainers recommend backing up your minio directory. In the default configuration, this directory is at `data/minio`.
->
-> ```bash
-> sudo cp data/minio data/minio-bak
-> ```
-
-## Security Advisories
-
-You can find information about security advisories on Stoat repositories on Github. Listed below are the latest versions that contain remediations, and links to the security advisory pages.
-
-- backend - 0.15.0 - [stoatchat/stoatchat](https://github.com/stoatchat/stoatchat/security/advisories)
-- for-web - 0.14.1 - [stoatchat/for-web](https://github.com/stoatchat/for-web/security/advisories)
+See [LICENSE](LICENSE).
