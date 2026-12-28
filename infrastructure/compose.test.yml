@@ -48,6 +48,9 @@ services:
         tmpfs:
           mode: 01777
     environment:
+      CHAIM_CHECK_PROJECT: ${COMPOSE_PROJECT_NAME}
+      CHAIM_CHECK_ADMIN_PASSWORD: test-admin-only
+      CHAIM_CHECK_USER_PASSWORD: test-user-only
       DATABASE_URL: &test-database postgresql://chaim_app:test-only-password@database:5432/chaim?sslmode=disable
       CHAIM_LOCAL_URL: &test-primary postgresql://chaim_app:test-only-password@primary:5432/chaim?sslmode=disable
       CHAIM_POSTGRES_URL: ""

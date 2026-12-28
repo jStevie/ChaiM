@@ -9,7 +9,8 @@ starts with one writable SQLite database, `/data/chaim.sqlite`, in the
 `local-chat` volume. Redis handles live updates. A new volume starts empty:
 ChaiM does not import accounts from a remote URL or attach historical volumes.
 
-For development tests, skip directly to [isolated automated testing](#isolated-automated-testing).
+To try ChaiM without setting up your own installation, use [quick test mode](#quick-test-mode).
+For the test suites, skip to [isolated automated testing](#isolated-automated-testing).
 The following setup commands are for the installation you deliberately choose
 to run. Keep one app instance per installation. Protect the entire `local-chat`
 volume, including `/data/initialized`, `/data/control/installation.json` and
@@ -303,6 +304,44 @@ An on-host snapshot does not protect against loss of the host or its control
 files. Keep a separate protected backup of the installation and data. Stop
 the app before copying the entire local volume, including any SQLite journal
 files, or use database-aware backup tools. Do not copy just a live SQLite file.
+
+## Quick test mode
+
+For hands-on testing, start with Docker Desktop running and no other
+`chaim-check` session. In PowerShell from the repository root, run:
+
+```powershell
+$env:Path = "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin;$env:Path"
+$check = @("compose", "--env-file", ".env.example", "-p", "chaim-check",
+           "-f", "infrastructure\compose.yml", "-f", "infrastructure\compose.test.yml")
+docker @check run --rm --build --service-ports app --test-mode
+```
+
+Leave that window open. When the app says **ChaiM ready**, open
+[test ChaiM](http://127.0.0.1:33210). You go straight to **Sign in** with
+Classic settings, no Operator code or registration needed.
+
+| Account | Nickname | Password | Access |
+| --- | --- | --- | --- |
+| Test admin | `test_admin` | `test-admin-only` | ChaiM Admin, Global Settings and ChaiM Commons owner |
+| Test user | `test_user` | `test-user-only` | Regular Commons member, no Global Settings |
+
+Both accounts start in `#general`. Use separate browser profiles to sign in
+as both at once. Avoid your personal ChaiM profile: browsers share sign-in
+cookies across ports. **These passwords are public.** Keep the test app
+local, use only disposable data and never reuse either password.
+
+Press `Ctrl+C` to stop the app, then run this in the same PowerShell window
+to stop the other test services:
+
+```powershell
+docker @check down
+```
+
+The test app uses temporary storage. Each new run starts fresh. The flag
+requires the isolated `chaim-check` configuration, an empty data directory
+and no external database profiles. Without the flag, fresh installations
+still require Operator setup. Leave it off for the automated checks below.
 
 ## Isolated automated testing
 

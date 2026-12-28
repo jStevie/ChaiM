@@ -74,6 +74,81 @@ func postJSON(handler http.Handler, path, user string, data any) *httptest.Respo
 	return w
 }
 
+func TestIsolatedStartupGuards(t *testing.T) {
+	for _, env := range profiles {
+		t.Setenv(env, "")
+	}
+	root := t.TempDir()
+	t.Setenv("CHAIM_CHECK_PROJECT", "")
+	if checkTestMode(root) == nil {
+		t.Fatal("accepted test mode outside chaim-check")
+	}
+	t.Setenv("CHAIM_CHECK_PROJECT", "chaim-check")
+	t.Setenv("DATABASE_URL", "postgresql://chaim_app@database:5432/chaim?sslmode=disable")
+	if err := checkTestMode(root); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DATABASE_URL", "postgresql://chaim_app@outside.invalid:5432/chaim?sslmode=disable")
+	if checkTestMode(root) == nil {
+		t.Fatal("accepted an external export destination")
+	}
+	t.Setenv("DATABASE_URL", "")
+	if err := os.WriteFile(filepath.Join(root, "chaim.sqlite"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if checkTestMode(root) == nil {
+		t.Fatal("accepted an existing data directory")
+	}
+}
+
+func TestIsolatedStartupAccounts(t *testing.T) {
+	s := newTestServer(t)
+	admin := credentials{Username: "test_admin", Password: "isolated-admin"}
+	member := credentials{Username: "test_user", Password: "isolated-member"}
+	t.Setenv("CHAIM_CHECK_ADMIN_PASSWORD", admin.Password)
+	t.Setenv("CHAIM_CHECK_USER_PASSWORD", "")
+	if err := s.setupTestAccounts(t.Context()); err == nil || s.control.Ready {
+		t.Fatal("opened an incomplete test installation")
+	}
+	t.Setenv("CHAIM_CHECK_USER_PASSWORD", member.Password)
+	if err := s.setupTestAccounts(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var ok bool
+	if err := s.db.QueryRow(`SELECT (SELECT count(*) FROM users)=2 AND NOT EXISTS(SELECT 1 FROM sessions)`).
+		Scan(&ok); err != nil || !ok || !s.control.Ready || len(s.control.Admins) != 1 {
+		t.Fatal("expected two signed-out accounts and one Admin", err)
+	}
+	if err := s.setupTestAccounts(t.Context()); err == nil {
+		t.Fatal("setup ran twice")
+	}
+	if os.Getenv("CHAIM_CHECK_REDIS") == "redis:6379" {
+		s.cache = redis.NewClient(&redis.Options{Addr: "redis:6379"})
+		defer s.cache.Close()
+		h := s.routes()
+		for _, test := range []struct {
+			account credentials
+			role    string
+			admin   bool
+		}{{admin, "owner", true}, {member, "member", false}} {
+			login := postJSON(h, "login", "", test.account)
+			if login.Code != 200 || len(login.Result().Cookies()) != 1 {
+				t.Fatal(test.account.Username, "login failed", login.Code)
+			}
+			r := httptest.NewRequest("GET", "/api/state", nil)
+			r.AddCookie(login.Result().Cookies()[0])
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			var state snapshot
+			if err := json.Unmarshal(w.Body.Bytes(), &state); err != nil || w.Code != 200 ||
+				state.Admin != test.admin || (len(state.Sections) > 0) != test.admin ||
+				len(state.Communities) != 1 || state.Communities[0]["role"] != test.role {
+				t.Fatal(test.account.Username, "unexpected access or Commons role", w.Code, err)
+			}
+		}
+	}
+}
+
 func TestSetupOnce(t *testing.T) {
 	if os.Getenv("CHAIM_CHECK_REDIS") != "redis:6379" {
 		t.Skip("needs isolated Redis")

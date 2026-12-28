@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"flag"
 	"log"
 	"net"
 	"net/http"
@@ -63,8 +64,17 @@ var busyStore = problem{409, "A database operation is in progress. Try again whe
 var reconnecting = problem{503, "Reconnecting to the main database. Your draft is still here. Try again shortly."}
 
 func main() {
-	if len(os.Args) > 1 {
-		if err := runOperator(os.Args[1:]); err != nil {
+	testMode := flag.Bool("test-mode", false, "start a disposable chaim-check instance with public test accounts")
+	flag.Parse()
+	if *testMode {
+		if flag.NArg() != 0 {
+			log.Fatal("Run --test-mode separately from Operator commands")
+		}
+		if err := checkTestMode("."); err != nil {
+			log.Fatal(err)
+		}
+	} else if flag.NArg() > 0 {
+		if err := runOperator(flag.Args()); err != nil {
 			log.Fatal(err)
 		}
 		return
@@ -92,7 +102,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	go s.connect(ctx)
+	go s.connect(ctx, *testMode)
 	go serveOperator(s, listener)
 	go s.cleanup(ctx)
 	go s.serveSignal()
@@ -100,11 +110,40 @@ func main() {
 	log.Fatal(httpServer.ListenAndServe())
 }
 
-func (s *server) connect(ctx context.Context) {
+func checkTestMode(root string) error {
+	if os.Getenv("CHAIM_CHECK_PROJECT") != "chaim-check" {
+		return errors.New("--test-mode requires the chaim-check project with compose.test.yml")
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return err
+	}
+	if len(entries) != 0 {
+		return errors.New("--test-mode requires an empty, disposable data directory")
+	}
+	// A fresh SQLite store can start exporting as soon as setup finishes.
+	hosts := map[string]string{defaultExport: "database", "Local PostgreSQL": "primary"}
+	for name, env := range profiles {
+		if !configured(name) {
+			continue
+		}
+		cfg, err := exportConfig(os.Getenv(env))
+		if err != nil || hosts[name] == "" || cfg.ConnConfig.Host != hosts[name] ||
+			cfg.ConnConfig.Port != 5432 || cfg.ConnConfig.Database != "chaim" || len(cfg.ConnConfig.Fallbacks) != 0 {
+			return errors.New("--test-mode only accepts the disposable chaim-check databases")
+		}
+	}
+	return nil
+}
+
+func (s *server) connect(ctx context.Context, testMode bool) {
 	for {
 		s.gate.Lock()
 		attempt, cancel := context.WithTimeout(ctx, 10*time.Second)
 		err := s.initialize(attempt, ".")
+		if err == nil && testMode {
+			err = s.setupTestAccounts(attempt)
+		}
 		cancel()
 		if err == nil {
 			if err = s.configureCache(s.control); err != nil {
@@ -112,7 +151,11 @@ func (s *server) connect(ctx context.Context) {
 			}
 			s.restartExport()
 			s.gate.Unlock()
-			log.Print("ChaiM ready on :3210")
+			if testMode {
+				log.Printf("TEST MODE: ChaiM ready at http://127.0.0.1:%s (public test accounts, temporary data)", os.Getenv("CHAIM_HTTP_PORT"))
+			} else {
+				log.Print("ChaiM ready on :3210")
+			}
 			return
 		}
 		if s.db != nil {

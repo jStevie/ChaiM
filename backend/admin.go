@@ -204,55 +204,84 @@ func (q *request) setup() (any, error) {
 	if !input.Reviewed || !time.Now().Before(q.setupUntil) || subtle.ConstantTimeCompare(q.setupDigest, digest(input.Code)) != 1 {
 		return nil, invalid("Review the defaults and enter a current one-use code from the ChaiM Operator.")
 	}
-	c, err := validatedCredentials(input.credentials)
-	if err != nil {
+	if err := q.finishSetup(input.credentials, nil); err != nil {
 		return nil, err
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(c.Password), bcrypt.DefaultCost)
+	q.restartExport()
+	return true, q.startSession(false)
+}
+
+func (s *server) setupTestAccounts(ctx context.Context) error {
+	if s.control.Ready || s.control.Existing || s.db.pg {
+		return errors.New("refusing to add test accounts to an existing installation")
+	}
+	q := &request{server: s, Context: ctx}
+	admin := credentials{Username: "test_admin", Password: os.Getenv("CHAIM_CHECK_ADMIN_PASSWORD")}
+	member := credentials{Username: "test_user", Password: os.Getenv("CHAIM_CHECK_USER_PASSWORD")}
+	return q.finishSetup(admin, &member)
+}
+
+func setupPassword(input credentials) (string, []byte, error) {
+	c, err := validatedCredentials(input)
 	if err != nil {
-		return nil, err
+		return "", nil, err
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(c.Password), bcrypt.DefaultCost)
+	return c.Username, hash, err
+}
+
+func (q *request) finishSetup(admin credentials, member *credentials) error {
+	nick, hash, err := setupPassword(admin)
+	if err != nil {
+		return err
 	}
 	tx, err := q.db.BeginTx(q, nil)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer tx.Rollback()
 	next := q.control.clone()
 	key := rand.Text()
 	next.Admins = map[string]bool{key: true}
-	if err = q.createAccount(tx, c.Username, hash, key); err != nil {
-		return nil, err
+	if err = q.createAccount(tx, nick, hash, key); err != nil {
+		return err
 	}
 	if _, err = q.createCommunity(tx, "ChaiM Commons", true); err != nil {
-		return nil, err
+		return err
+	}
+	if member != nil {
+		name, password, err := setupPassword(*member)
+		if err != nil {
+			return err
+		}
+		user := &request{server: q.server, Context: q.Context}
+		if err = user.createAccount(tx, name, password, rand.Text()); err != nil {
+			return err
+		}
 	}
 	if err = validateAdmins(q, tx, next); err != nil {
-		return nil, err
+		return err
 	}
 	options, err := json.Marshal(q.flags)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if err = requireChange(tx.ExecContext(q, "UPDATE app_meta SET installation=?1,options=?2 WHERE installation=''", next.ID, string(options))); err != nil {
-		return nil, err
+		return err
 	}
 	if err = os.WriteFile(filepath.Join(q.root, "initialized"), []byte(next.ID), 0600); err != nil {
-		return nil, err
+		return err
 	}
 	if err = q.saveControl(next); err != nil {
-		return nil, err
+		return err
 	}
 	if err = tx.Commit(); err != nil {
-		return nil, err
+		return err
 	}
 	q.setupDigest = nil
 	next.Ready = true
-	next.Audit = record(next.Audit, c.Username, "First ChaiM Admin and Commons owner")
-	if err = q.saveControl(next); err != nil {
-		return nil, err
-	}
-	q.restartExport()
-	return true, q.startSession(false)
+	next.Audit = record(next.Audit, nick, "First ChaiM Admin and Commons owner")
+	return q.saveControl(next)
 }
 
 func registeredAccount(ctx context.Context, db rowQuery, name string) (string, int64, error) {
