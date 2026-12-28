@@ -16,6 +16,15 @@ local first version intended for development and testing.
 
 It does not require a Stoat service or Stoat account.
 
+## Project origin
+
+ChaiM's original repository fork came from the
+[Stoat self-hosted project](https://github.com/stoatchat/self-hosted). The
+original deployment files remain in the repository for historical reference,
+and the previous `main` branch history is preserved on the `origin` branch.
+The current ChaiM application is an independent implementation built with
+React, Next.js and Go.
+
 ## Technology
 
 | Area | Technology |
