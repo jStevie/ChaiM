@@ -10,10 +10,12 @@ code names. Treat questions and requests to identify something as read-only.
    a description or screenshot instead of requiring technical terms.
 2. Inspect the relevant files and existing changes without modifying anything.
    ChaiM is the React/Next.js app in `frontend` and the Go service in `backend`.
-   Use `infrastructure/compose.yml` for ChaiM, never the legacy root Compose
-   file. Don't start Stoat or modify its files or data as part of ChaiM work.
-   Confirm the target against the actual source. If it is missing, explain
-   what's missing and stop. Don't substitute a deployment change.
+   It uses optional guest nicknames and top-level channels, not servers or
+   friend/group-chat features. Use `infrastructure/compose.yml` for ChaiM,
+   never the legacy root Compose file. Don't start Stoat or modify its files or
+   data as part of ChaiM work. Confirm the target against the actual source. If
+   it is missing, explain what's missing and stop. Don't substitute a
+   deployment change.
 3. If the target is ambiguous, ask a focused question. Distinguish appearance
    from behavior, one screen from all screens, and a running server from future
    installs.
@@ -35,13 +37,20 @@ code names. Treat questions and requests to identify something as read-only.
 - Don't regenerate settings, restart services, deploy, commit or push without
   explicit approval for that action. Never show or commit private settings or
   secrets.
+- Supabase connection details belong only in the ignored local `.env`. Never
+  ask for or print them in chat, and never put a Supabase service-role key in
+  ChaiM. The Go service must use the restricted `chaim_app` PostgreSQL login.
+- Never run `backend/schema.sql` against the user's active or historical
+  database. It is an initial schema for a fresh ChaiM Supabase project and must
+  be applied separately by an administrator. Preserve previous local data.
 
 ## After editing
 
 Compare the actual changes with the approved plan and the starting state.
 Check the requested result and nearby behavior that should remain unchanged.
-Use the [testing guide](../TESTING_INSTRUCTIONS.md). Never run account-creating
-browser tests against the user's personal workspace.
+Use the [testing guide](../TESTING_INSTRUCTIONS.md). Browser tests create
+accounts and messages; use only the isolated `chaim-check` Compose project,
+never the user's personal or Supabase database.
 List every file you changed and why, what you verified, anything you couldn't
 verify, and simple steps the user can follow to check the result. Distinguish
 changes on disk from changes live on a server.
