@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
+import { Phone } from "lucide-react";
 import { Account } from "../components/Account";
 import { ChatHeader } from "../components/ChatHeader";
 import { MemberList } from "../components/MemberList";
@@ -8,6 +10,15 @@ import { MessageComposer } from "../components/MessageComposer";
 import { MessageHistory } from "../components/MessageHistory";
 import { ChannelSidebar, MyProfile, ServerSidebar } from "../components/Navigation";
 import { useChat } from "../hooks/useChat";
+
+const CallPanel = dynamic(() => import("../components/CallPanel"), { ssr: false });
+
+function Call({ channel }: { channel: number }) {
+  const [joined, setJoined] = useState(false);
+  return joined ? <CallPanel channel={channel} leave={() => setJoined(false)} />
+    : <button className="icon" aria-label="Join call" title="Join call with mic and camera off"
+      onClick={() => setJoined(true)}><Phone /></button>;
+}
 
 export default function Home() {
   const { state, refresh, error, live, older, limit } = useChat();
@@ -32,8 +43,10 @@ export default function Home() {
     <section className="chat">
       {warning}
       {channel ? <>
-        <ChatHeader channel={channel} navigate={() => setMenu(true)}
-          members={() => setMembers(current => !(current ?? window.innerWidth >= 1100))} />
+        <ChatHeader key={channel.id} channel={channel} messages={state.messages} navigate={() => setMenu(true)}
+          members={() => setMembers(current => !(current ?? window.innerWidth >= 1100))}>
+          <Call channel={channel.id} key={channel.id} />
+        </ChatHeader>
         <MessageHistory key={`history${channel.id}`} state={state} channel={channel}
           moderate={Boolean(space?.invite)} older={older} limit={limit} refresh={refresh} />
         <MessageComposer key={channel.id} channel={channel} refresh={refresh} />

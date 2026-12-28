@@ -9,7 +9,7 @@ async function register(page: Page) {
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByText("Connected", { exact: true })).toBeVisible();
+  await expect(page.getByText("Connected", { exact: true })).toBeAttached();
   return { username, password };
 }
 
@@ -61,6 +61,7 @@ test("private server membership and roles govern access to channels", async ({ p
     const channel = owner.channels.find(c => c.space === space.id)!;
     const outsider = await snapshot(other, channel.id);
     expect(outsider.channels.some(c => c.id === channel.id)).toBe(false);
+    expect((await other.request.post(`/api/channels/${channel.id}/call`, { data: {} })).status()).toBe(404);
     const post = () => other.request.post(`/api/channels/${channel.id}/messages`, { data: { body: "Hi" } });
     expect((await post()).status()).toBe(404);
     expect((await other.request.post("/api/join", { data: { invite: space.invite } })).ok()).toBeTruthy();
@@ -75,6 +76,13 @@ test("private server membership and roles govern access to channels", async ({ p
     expect((await role("banned")).ok()).toBeTruthy();
     expect((await post()).status()).toBe(404);
     expect((await other.request.post("/api/join", { data: { invite: space.invite } })).status()).toBe(404);
+    await page.getByText("Server settings").click();
+    await page.getByRole("button", { name: `Restore @${outsider.me.username}` }).click();
+    await expect(page.getByText("Nobody is banned.")).toBeVisible();
+    expect((await post()).ok()).toBeTruthy();
+    await page.getByText("Replace invite code").click();
+    await expect(page.getByRole("dialog")).not.toBeVisible();
+    expect((await snapshot(page)).spaces.find(s => s.id === space.id)?.invite).not.toBe(space.invite);
   } finally {
     await other.close();
   }
@@ -104,6 +112,8 @@ test("friends can share files, reactions and a group without exposing their dire
     await page.locator('input[type="file"]').setInputFiles({ name: "wave.gif", mimeType: "image/gif", buffer: data });
     await page.getByLabel("Send message").click();
     await expect(page.getByRole("img", { name: "wave.gif" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("img", { name: "wave.gif" })).toBeVisible();
     const message = (await snapshot(friend, dm)).messages[0];
     const path = `/api/files/${message.id}`;
     expect(await (await friend.request.get(path)).body()).toEqual(data);
@@ -120,4 +130,100 @@ test("friends can share files, reactions and a group without exposing their dire
   } finally {
     await Promise.all([friend.close(), third.close()]);
   }
+});
+
+test("profile and appearance persist on a narrow screen with keyboard messaging", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await register(page);
+  await page.getByLabel("Open navigation").click();
+  await page.getByLabel("My settings").click();
+  await page.getByLabel("Display name").fill("Morning Star");
+  await page.getByLabel("Theme on this device").selectOption("dark");
+  await page.getByText("Save profile").click();
+  await expect(page.locator("footer")).toContainText("Morning Star");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  const text = page.getByLabel("Message", { exact: true });
+  await text.fill("First line");
+  await text.press("Shift+Enter");
+  await text.pressSequentially("Second line");
+  await text.press("Enter");
+  await expect(page.getByRole("article").last()).toContainText("First line Second line");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+test("unread messages trigger opt-in alerts without leaking text and can be found and edited", async ({ page, browser }) => {
+  const other = await browser.newPage({ baseURL: "http://127.0.0.1:3210" });
+  try {
+    await other.addInitScript(() => {
+      document.hasFocus = () => false;
+      Object.defineProperty(window, "Notification", { value: class {
+        static permission = "granted";
+        static async requestPermission() { return "granted"; }
+        constructor(title: string, options: NotificationOptions) {
+          document.documentElement.dataset.alert = `${title}: ${options.body}`;
+        }
+      } });
+    });
+    const sender = await register(page);
+    await register(other);
+    await other.getByLabel("My settings").click();
+    await other.getByText("Desktop alerts", { exact: false }).click();
+    await other.getByLabel("Close", { exact: true }).click();
+    const message = `Test ${sender.username}`;
+    await page.getByLabel("Message", { exact: true }).fill(message);
+    await page.getByLabel("Send message").click();
+    await expect(other.locator("html")).toHaveAttribute("data-alert", "ChaiM: You have a new message.");
+    const article = page.getByRole("article").filter({ hasText: message });
+    await article.hover();
+    await article.getByLabel("Edit message").click();
+    await page.getByLabel("Edit text").fill(`${message} revised`);
+    await page.getByText("Save message").click();
+    await expect(other.getByText(`${message} revised`)).toBeVisible();
+    await other.getByLabel("Find messages").click();
+    await other.getByLabel("Search loaded messages").fill(sender.username);
+    await expect(other.getByRole("dialog")).toContainText(`${message} revised`);
+    await article.hover();
+    await article.getByLabel("Delete message").click();
+    await page.getByText("Confirm deletion").click();
+    await expect(other.getByRole("dialog")).toContainText("No matches");
+  } finally {
+    await other.close();
+  }
+});
+
+test.describe("local media", () => {
+  test("two callers receive synthetic microphone, camera and screen tracks", async ({ page, browser }) => {
+    test.setTimeout(60000);
+    const other = await browser.newPage({ baseURL: "http://127.0.0.1:3210" });
+    try {
+      await page.addInitScript(() => {
+        navigator.mediaDevices.getDisplayMedia = async () => {
+          const canvas = document.createElement("canvas");
+          const ctx = canvas.getContext("2d")!;
+          setInterval(() => ctx.fillRect(0, 0, 100, 100), 100);
+          return canvas.captureStream(10);
+        };
+      });
+      await register(page);
+      await register(other);
+      await page.getByLabel("Join call").click();
+      await other.getByLabel("Join call").click();
+      await expect(page.getByText("2 in call")).toBeVisible({ timeout: 15000 });
+      await expect(page.getByLabel("Microphone")).toHaveAttribute("aria-pressed", "false");
+      await page.getByLabel("Microphone").click();
+      await expect.poll(() => other.locator("audio").evaluateAll(elements =>
+        elements.some(el => el instanceof HTMLAudioElement && el.currentTime > 0)), { timeout: 10000 }).toBeTruthy();
+      await page.getByLabel("Camera", { exact: true }).click();
+      await expect.poll(() => other.locator("video").evaluateAll(elements =>
+        elements.filter(el => el instanceof HTMLVideoElement && el.videoWidth > 0).length), { timeout: 10000 }).toBe(1);
+      await page.getByLabel("Share screen").click();
+      await expect.poll(() => other.locator("video").evaluateAll(elements =>
+        elements.filter(el => el instanceof HTMLVideoElement && el.videoWidth > 0).length), { timeout: 10000 }).toBe(2);
+      await page.getByLabel("Leave call").click();
+      await expect(other.getByText("1 in call")).toBeVisible();
+    } finally {
+      await other.close();
+    }
+  });
 });

@@ -18,6 +18,7 @@ export interface Space {
   name: string;
   invite: string;
   role: Role;
+  banned: Pick<Person, "id" | "username">[];
 }
 export interface Channel {
   id: number;

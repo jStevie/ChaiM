@@ -30,7 +30,11 @@ func (q *request) state() (any, error) {
 		return nil, err
 	}
 	s.Spaces, err = q.list(`SELECT s.id,s.name,m.role,
-		CASE WHEN m.role IN ('owner','moderator') THEN s.invite::text ELSE '' END invite
+		CASE WHEN m.role IN ('owner','moderator') THEN s.invite::text ELSE '' END invite,
+		CASE WHEN m.role='owner' THEN (
+			SELECT coalesce(json_agg(json_build_object('id',u.id,'username',u.username)),'[]')
+			FROM memberships b JOIN users u ON u.id=b.user_id WHERE b.space_id=s.id AND b.role='banned'
+		) ELSE '[]' END AS banned
 		FROM spaces s JOIN memberships m ON m.space_id=s.id
 		WHERE m.user_id=$1 AND m.role<>'banned' ORDER BY s.id`, q.user)
 	if err != nil {

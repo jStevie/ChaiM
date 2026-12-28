@@ -6,5 +6,6 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:3210",
     channel: process.platform === "win32" ? "msedge" : "chromium",
+    launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
   },
 });

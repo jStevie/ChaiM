@@ -17,6 +17,20 @@ func (q *request) name() (string, error) {
 	return name, nil
 }
 
+func (q *request) rotateInvite() (any, error) {
+	result, err := q.db.Exec(q, `UPDATE spaces s SET invite=gen_random_uuid()
+		FROM memberships m WHERE m.space_id=s.id AND s.id=$1 AND s.id<>1
+		AND m.user_id=$2 AND m.role='owner'`, q.id(), q.user)
+	if err != nil {
+		return nil, err
+	}
+	if result.RowsAffected() == 0 {
+		return nil, forbidden
+	}
+	q.notifySpace(q.id())
+	return true, nil
+}
+
 func (q *request) createSpace() (any, error) {
 	name, err := q.name()
 	if err != nil {

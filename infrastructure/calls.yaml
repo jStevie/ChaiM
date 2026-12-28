@@ -1,0 +1,7 @@
+port: 7880
+rtc:
+  node_ip: 127.0.0.1
+  use_external_ip: false
+  use_ice_lite: true
+  force_tcp: true
+  tcp_port: 17881

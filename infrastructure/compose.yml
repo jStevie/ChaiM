@@ -5,6 +5,7 @@ services:
     image: alpine:3.23
     volumes:
       - credentials:/keys
+      - call-keys:/calls
     command:
       - sh
       - -ec
@@ -12,6 +13,11 @@ services:
         umask 022
         if [ ! -s /keys/postgres ]; then
           head -c 36 /dev/urandom | base64 > /keys/postgres
+        fi
+        if [ ! -s /calls/keys ]; then
+          umask 077
+          printf 'chaim: %s\n' "$$(head -c 36 /dev/urandom | base64)" > /calls/keys
+          chown 10001 /calls/keys
         fi
 
   database:
@@ -40,6 +46,19 @@ services:
       timeout: 3s
       retries: 30
 
+  calls:
+    image: livekit/livekit-server:v1.14.1
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    command: ["--key-file", "/calls/keys", "--config", "/etc/chaim.yaml"]
+    volumes:
+      - call-keys:/calls:ro
+      - ./calls.yaml:/etc/chaim.yaml:ro
+    ports:
+      - "127.0.0.1:17880:7880"
+      - "127.0.0.1:17881:17881"
+
   app:
     build:
       context: ..
@@ -49,8 +68,11 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      calls:
+        condition: service_started
     volumes:
       - credentials:/keys:ro
+      - call-keys:/calls:ro
     ports:
       - "127.0.0.1:3210:3210"
     healthcheck:
@@ -61,4 +83,5 @@ services:
 
 volumes:
   credentials:
+  call-keys:
   messages:

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, Copy, Hash, MessagesSquare, Plus, Settings, X } from "lucide-react";
 import { Friends } from "./Friends";
+import { Preferences } from "./Preferences";
 import { api, type Channel, type Snapshot, type Space } from "../lib/chat";
 import { ActionForm, Avatar, Mark, Modal } from "./Common";
 
@@ -12,7 +13,7 @@ export function ServerSidebar({ state, space, select }: { state: Snapshot; space
     <div className="logo" title="ChaiM"><Mark /></div>
     {state.spaces.map(item => {
       const channels = state.channels.filter(c => c.space === item.id);
-      return <button key={item.id} aria-label={item.name} aria-current={item.id === space?.id}
+      return <button key={item.id} aria-label={item.name} aria-current={item.id === space?.id} disabled={!channels.length}
         title={item.name} onClick={() => select(channels[0].id)}>
         {item.name.split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase()}
         {channels.some(c => c.unread > 0) && <span className="dot" />}
@@ -38,6 +39,7 @@ export function ChannelSidebar({ state, space, select, close, children, refresh 
 }) {
   const [open, setOpen] = useState(false);
   const [copy, setCopy] = useState("");
+  const [admin, setAdmin] = useState(false);
   async function invite() {
     try {
       await navigator.clipboard.writeText(space!.invite);
@@ -62,6 +64,25 @@ export function ChannelSidebar({ state, space, select, close, children, refresh 
         {space.invite && space.id !== 1 && <>
           <button className="link" onClick={invite}>{copy ? <Check /> : <Copy />} Copy invite code</button>
           {copy && <small role="status">{copy}</small>}
+        </>}
+        {space.role === "owner" && <>
+          <button className="link" onClick={() => setAdmin(true)}><Settings /> Server settings</button>
+          {admin && <Modal title="Server settings" close={() => setAdmin(false)}>
+            <p>Select a name in Members to appoint a moderator or ban someone.</p>
+            {space.id !== 1 && <ActionForm label="Replace invite code" submit={async () => {
+              await api(`spaces/${space.id}/invite`, {});
+              setCopy("");
+              await refresh();
+              setAdmin(false);
+            }}><small>The current code will stop working. Members keep access.</small></ActionForm>}
+            <hr />
+            <h3>Banned members</h3>
+            {!space.banned.length && <p>Nobody is banned.</p>}
+            {space.banned.map(person => <ActionForm key={person.id} label={`Restore @${person.username}`} submit={async () => {
+              await api(`spaces/${space.id}/role`, { user: person.id, role: "member" });
+              await refresh();
+            }} />)}
+          </Modal>}
         </>}
         {open && <Modal title="New channel" close={() => setOpen(false)}>
           <ActionForm label="Create channel" submit={async fields => {
@@ -95,6 +116,7 @@ export function MyProfile({ state, live, refresh }: { state: Snapshot; live: boo
         <label>Display name<input name="display" defaultValue={me.display} required maxLength={32} /></label>
         <label>About me<textarea name="bio" defaultValue={me.bio} maxLength={160} /></label>
       </ActionForm>
+      <Preferences user={me.id} />
       <ActionForm label="Sign out" submit={async () => { await api("logout", {}); await refresh(); }} />
     </Modal>}
   </footer>;

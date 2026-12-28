@@ -12,6 +12,25 @@
   color: var(--ink);
   background: var(--bg);
 }
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #142325;
+  --panel: #1c3032;
+  --line: #365053;
+  --ink: #edf9f7;
+  --muted: #b2c6c9;
+  --accent: #9aeaca;
+  --danger: #ffada9;
+  --tint: #224d43;
+}
+:root[data-theme=contrast] {
+  --ink: #000;
+  --panel: #fff;
+  --muted: #192023;
+  --accent: #005541;
+  --line: #465455;
+  font-size: 17px;
+}
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body, h1, h2, h3, p { margin: 0; }
@@ -112,6 +131,14 @@ dialog p { margin-top: 10px; }
 .people .avatar { width: 32px; height: 32px; font-size: .88rem; }
 .people svg { color: var(--accent); width: 16px; }
 .chat { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.chat > .bar { flex-wrap: wrap; }
+.call { order: 1; width: 100%; min-width: 0; background: var(--panel); padding: 12px; border-radius: 12px; margin-bottom: 10px; }
+.call strong { font-size: .85rem; }
+.call button { padding: 7px; }
+.call button[aria-pressed=true] { color: var(--accent); background: var(--tint); }
+.call .leave { color: var(--danger); }
+.streams { display: flex; overflow-x: auto; gap: 8px; }
+.streams video { max-width: 85%; max-height: 26dvh; border-radius: 10px; margin-top: 8px; }
 .history { flex: 1; overflow: auto; padding: 0 12px; }
 .intro { margin: 36px 12px 20px; padding-bottom: 24px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .intro h2 { font-size: 1.55rem; margin: 12px 0 5px; }
