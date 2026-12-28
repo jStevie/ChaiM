@@ -21,3 +21,8 @@ frontend/test-results/
 frontend/playwright-report/
 backend/chaim
 backend/chaim.exe
+chaim.sqlite*
+chaim-*.sqlite*
+control/
+initialized
+*.backup

@@ -1,180 +1,151 @@
 # ChaiM
 
-An independent, self-hosted chat and communications application built with
-React, Next.js, TypeScript and Go.
+Self-hosted chat with a choice of account-based Communities, IRC-style guest
+channels, or both. Built with React, Next.js, TypeScript and Go.
 
-**[Open the local app](http://127.0.0.1:3210)** |
+**[Open ChaiM locally](http://127.0.0.1:3210)** |
 [Testing instructions](TESTING_INSTRUCTIONS.md) |
 [Project map](PROJECT_MAP.md) |
 [Numbered screen map](COMPONENT_MAP.md)
 
-## About ChaiM
+## What ChaiM is
 
-ChaiM provides servers, text channels, direct and group conversations, friends,
-file sharing, reactions and voice/video calls. The current version is a working
-local first version intended for development and testing.
+Use **Global Settings** above your profile to choose a starting point, edit
+individual switches and review how they will affect everyone. **My Settings**
+is separate: it controls your own profile, theme and notification choices.
 
-It does not require a Stoat service or Stoat account.
+| Preset | What people see |
+| --- | --- |
+| **Classic** (new installations) | Sign in or create an account. Start in ChaiM Commons with `#general`, `#introductions` and `#ideas`. Join Communities, make friends, message friends and create private groups. |
+| **IRC** | Enter as a guest or identify a registered nickname. Join top-level channels, use commands and message nicknames. Communities, Friends and groups are hidden. |
+| **Mixed** | Guest channels alongside Communities and social tools for registered accounts. Private messages and group invitations need not be friends-only. |
 
-## Project origin
+Presets are editable, not permanent modes. Hiding a conversation type doesn't
+publish or erase it. Normal session, queue and channel-history rules still
+apply. Turning off guests signs them out and ends their calls immediately.
 
 ChaiM's original repository fork came from the
-[Stoat self-hosted project](https://github.com/stoatchat/self-hosted). The
-original deployment files remain in the repository for historical reference,
-and the previous `main` branch history is preserved on the `origin` branch.
-The current ChaiM application is an independent implementation built with
-React, Next.js and Go.
+[Stoat self-hosted project](https://github.com/stoatchat/self-hosted). The old
+deployment files remain in the repository as historical material. The current
+ChaiM app is an independent implementation; it does not need a Stoat service or
+account. The previous `main` branch history is preserved on the `origin` branch.
+
+## What can be configured
+
+- Guest entry, registration, nickname protection, recovery and changes.
+- Community navigation, Commons enrollment, invitations, persistent channels,
+  moderator roles, bans and restoration.
+- Standalone channels, joining to create, temporary guest roles, registration,
+  history retention, staff listings and slash commands.
+- Friends and requests, direct messages, offline delivery, private groups
+  and separate friends-only rules for messages and invitations.
+- File and GIF uploads, reactions, calls, camera, screen sharing, names,
+  member grouping, themes, desktop alerts, emoji and loaded-message search.
+
+ChaiM Admins can delegate individual sections to registered accounts. Staff,
+Community and channel roles do not automatically grant Global Settings access.
+Only the host Operator appoints or retires Admins. A verified replacement is
+required before the last working Admin can step down.
 
 ## Technology
 
 | Area | Technology |
 | --- | --- |
 | Interface | React 19 and TypeScript |
-| Frontend framework | Next.js 16 |
+| Frontend framework | Next.js 16 (static export) |
 | Backend and API | Go 1.26 |
-| Persistent data | PostgreSQL |
+| Main database | Local SQLite by default, or a prepared PostgreSQL database |
 | Live updates | Redis and WebSockets |
-| Voice, video and screen sharing | LiveKit |
-| Local deployment | Docker Compose |
+| Voice and video | LiveKit |
+| Local application services | Docker Compose |
 
-Next.js creates a static frontend build. The Go application serves that build
-and the API from the same address, so there is no separate Node.js web server in
-the running ChaiM stack.
+Next.js builds static pages. The Go application serves those pages and the API
+from one address. Only Go connects to the database. **Supabase is optional.**
 
-## Start ChaiM
+## Getting started
 
-### Requirements
-
-- Windows with PowerShell
-- Docker Desktop running with Linux containers
-
-From the repository root, run:
+On a new installation, no database credentials or `.env` file are needed.
+Use Docker Desktop with Linux containers. From the repository root in
+PowerShell, start ChaiM and authorize the first-run wizard:
 
 ```powershell
 $env:Path = "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin;$env:Path"
 docker compose -f infrastructure\compose.yml up -d --build --wait
+docker compose -f infrastructure\compose.yml exec app /chaim authorize
 ```
 
-Then open [http://127.0.0.1:3210](http://127.0.0.1:3210).
+Keep the one-use code private. Within ten minutes, open
+[local ChaiM](http://127.0.0.1:3210), enter the code, create the first
+**ChaiM Admin** and review the defaults. This account owns ChaiM Commons.
+An existing IRC SQLite store keeps IRC defaults at setup. Later starts
+load saved choices; do not repeat authorization.
 
-The first account registered becomes the owner of **ChaiM Commons**. New
-accounts begin as members of that server. See
-[TESTING_INSTRUCTIONS.md](TESTING_INSTRUCTIONS.md) for the walkthrough.
-
-> [!IMPORTANT]
-> Always include `-f infrastructure\compose.yml`. The Compose file at the
-> repository root belongs to the previous Stoat installation and is not the
-> ChaiM deployment.
-
-To stop ChaiM while preserving accounts, messages, uploads and generated
-credentials:
+Stop ChaiM without deleting data:
 
 ```powershell
 docker compose -f infrastructure\compose.yml stop
 ```
 
-Do not remove the ChaiM Docker volumes unless you intentionally want to erase
-the local data.
+Always pass `-f infrastructure\compose.yml`. The root `compose.yml` is the
+legacy Stoat deployment, not ChaiM. The old local data volume is preserved but
+is not connected to the new ChaiM database.
+
+## Storage choices
+
+- **SQLite primary:** chat stays writable locally during an export outage.
+  Optionally copy changes, including deletions, to a new protected PostgreSQL
+  destination. Conflicting remote changes stop export. A mirror is not a backup.
+- **PostgreSQL primary:** choose a named connection prepared by the Operator.
+  Optional SQLite caches for the public directory and recent messages check
+  permissions and freshness with PostgreSQL. During an outage writes pause
+  and ordinary text drafts stay in the tab. No second history is created.
+- **Backups:** take a private snapshot on demand. An Admin can move or restore
+  to a separate store after reauthentication and verification. ChaiM keeps the
+  previous store. Protect the `local-chat` volume even when SQLite is off:
+  installation authority and backups live there.
+
+See the [setup and recovery guide](TESTING_INSTRUCTIONS.md) before connecting
+any database. Never apply the initial schema to an active or historical store.
+The isolated tests use local PostgreSQL, not a hosted provider.
 
 ## Project structure
 
 ```text
 ChaiM
-|-- frontend/        React, Next.js and browser tests
-|-- backend/         Go server, API and database schema
+|-- frontend/        React, Next.js, components and browser tests
+|-- backend/         Go API, administration, SQLite and PostgreSQL storage
 |-- infrastructure/  ChaiM Docker and LiveKit configuration
+|-- .env.example     Optional database profiles; real settings only in ignored .env
 |-- PROJECT_MAP.md   Plain-English architecture map
 |-- COMPONENT_MAP.md Numbered interface map
 `-- TESTING_INSTRUCTIONS.md
 ```
 
-The old Stoat deployment files remain in the repository root for historical
-reference. They are not used by the ChaiM commands above. The previous `main`
-history is also preserved on the `origin` branch.
-
-## Current features
-
-- Registration, login, sessions and profile editing
-- Servers, channels and invitation codes
-- Owner, moderator and member roles
-- Persistent, live channel messages
-- Message editing, deletion and reactions
-- Unread message counts
-- Friends, private chats and named group conversations
-- File and local GIF uploads
-- Emoji picker
-- Voice, camera and screen-sharing calls
-- Message search within loaded history
-- Browser notifications while the app is open
-- Daylight, Midnight and High Contrast themes
-- Responsive layout and keyboard-accessible message entry
-
 ## Known limits
 
-This version is not production-ready and does not yet provide complete feature
-parity with established chat platforms. Important gaps include:
-
-- Password recovery, email verification and multi-factor authentication
-- Custom roles and granular channel permissions
-- Channel categories
-- Full-history search
-- User blocking and advanced group administration
-- Online GIF search, custom emoji and automated file scanning
-- Remote-network call verification and production call configuration
-- Push notifications while ChaiM is closed
-- Comprehensive moderation logs and site administration
-- Production security review, HTTPS, backups and public deployment testing
-
-Use [TESTING_INSTRUCTIONS.md](TESTING_INSTRUCTIONS.md) for the current test
-scope and limitations.
-
-## Making a focused change
-
-The project is organized so a request can identify one screen area or behavior
-without changing the rest of the application.
-
-1. Use [COMPONENT_MAP.md](COMPONENT_MAP.md) for interface elements.
-2. Use [PROJECT_MAP.md](PROJECT_MAP.md) for application behavior and services.
-3. Describe one change and what must stay the same.
-4. Ask for the target, affected files, side effects and verification plan.
-5. Approve only that plan before edits begin.
-
-For example:
-
-> In **05B Message Input** on desktop, show two visible lines instead of one.
-> Keep the attachment and send buttons where they are. Do not change Enter or
-> the mobile layout. Show me the plan before editing.
-
-Repository-specific assistant guidance is kept in
-[.github/copilot-instructions.md](.github/copilot-instructions.md).
+This is a local development version, not a production-ready public service.
+Online GIF search, custom emoji, full-history search, robust abuse prevention,
+public HTTPS hosting, off-host disaster recovery, formal security review and
+remote-network call verification still need work. Open guest access should not be exposed to
+the public internet until the deployment has appropriate protections.
 
 ## Development checks
-
-Frontend checks:
 
 ```powershell
 npm.cmd --prefix frontend run typecheck
 npm.cmd --prefix frontend run build
 ```
 
-The Playwright browser suite creates accounts, messages and files:
+Use the [isolated testing instructions](TESTING_INSTRUCTIONS.md#isolated-automated-testing)
+for storage and browser tests. These create accounts and messages; never run
+them against personal databases or a Supabase project.
 
-```powershell
-npm.cmd --prefix frontend test
-```
+## Focused changes
 
-Only run that suite against a disposable ChaiM instance, not the personal local
-installation. The isolated test procedure is documented in
-[TESTING_INSTRUCTIONS.md](TESTING_INSTRUCTIONS.md).
-
-## Data and credentials
-
-Local application data lives in Docker volumes. ChaiM stores passwords using
-bcrypt, uses HTTP-only cookies and creates server-side sessions. Generated
-service credentials and call keys are also kept in Docker volumes.
-
-Do not commit private configuration, credentials, database dumps, session
-cookies, invitation codes or personal messages.
+Use [COMPONENT_MAP.md](COMPONENT_MAP.md) to name one screen area and
+[PROJECT_MAP.md](PROJECT_MAP.md) to locate its behavior. Describe what should
+change and what must stay the same; review and approve the affected-file plan
+before editing.
 
 ## License
 

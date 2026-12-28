@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { Room, RoomEvent, type Track } from "livekit-client";
 import { Mic, MicOff, MonitorUp, PhoneOff, Video, VideoOff } from "lucide-react";
-import { api, errorMessage } from "../lib/chat";
+import { api, errorMessage, type Flags } from "../lib/chat";
 
 function Stream({ track, label, local }: { track: Track; label: string; local: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -16,7 +16,7 @@ function Stream({ track, label, local }: { track: Track; label: string; local: b
     : <audio ref={audio} aria-label={label} autoPlay />;
 }
 
-export default function CallPanel({ channel, leave }: { channel: number; leave: () => void }) {
+export default function CallPanel({ channel, flags, leave }: { channel: number; flags: Flags; leave: () => void }) {
   const [room, setRoom] = useState<Room>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -27,7 +27,7 @@ export default function CallPanel({ channel, leave }: { channel: number; leave: 
     let closed = false;
     async function connect() {
       try {
-        const token = await api<string>(`channels/${channel}/call`, {});
+        const { token, port } = await api<{ token: string; port: number }>(`channels/${channel}/call`, {});
         if (closed) return;
         session.on(RoomEvent.ParticipantConnected, redraw)
           .on(RoomEvent.ParticipantDisconnected, redraw)
@@ -41,7 +41,8 @@ export default function CallPanel({ channel, leave }: { channel: number; leave: 
               setError("Call disconnected. Leave and join again.");
             }
           });
-        await session.connect(`ws://${location.hostname}:17880`, token);
+        const scheme = location.protocol === "https:" ? "wss" : "ws";
+        await session.connect(`${scheme}://${location.hostname}:${port}/api/media/${channel}`, token);
         if (closed) { await session.disconnect(); return; }
         setRoom(session);
       } catch (cause) {
@@ -55,6 +56,17 @@ export default function CallPanel({ channel, leave }: { channel: number; leave: 
       void session.disconnect();
     };
   }, [channel]);
+
+  useEffect(() => {
+    if (!room) return;
+    const participant = room.localParticipant;
+    if (!flags.camera && participant.isCameraEnabled) {
+      void participant.setCameraEnabled(false).catch(cause => setError(errorMessage(cause)));
+    }
+    if (!flags.screen && participant.isScreenShareEnabled) {
+      void participant.setScreenShareEnabled(false).catch(cause => setError(errorMessage(cause)));
+    }
+  }, [flags.camera, flags.screen, room]);
 
   async function toggle(change: () => Promise<unknown>) {
     setBusy(true);
@@ -77,11 +89,11 @@ export default function CallPanel({ channel, leave }: { channel: number; leave: 
           <button disabled={busy} aria-label="Microphone" aria-pressed={me.isMicrophoneEnabled}
             onClick={() => toggle(() => me.setMicrophoneEnabled(!me.isMicrophoneEnabled))}>
             {me.isMicrophoneEnabled ? <Mic /> : <MicOff />}</button>
-          <button disabled={busy} aria-label="Camera" aria-pressed={me.isCameraEnabled}
+          {flags.camera && <button disabled={busy} aria-label="Camera" aria-pressed={me.isCameraEnabled}
             onClick={() => toggle(() => me.setCameraEnabled(!me.isCameraEnabled))}>
-            {me.isCameraEnabled ? <Video /> : <VideoOff />}</button>
-          <button disabled={busy} aria-label="Share screen" aria-pressed={me.isScreenShareEnabled}
-            onClick={() => toggle(() => me.setScreenShareEnabled(!me.isScreenShareEnabled))}><MonitorUp /></button>
+            {me.isCameraEnabled ? <Video /> : <VideoOff />}</button>}
+          {flags.screen && <button disabled={busy} aria-label="Share screen" aria-pressed={me.isScreenShareEnabled}
+            onClick={() => toggle(() => me.setScreenShareEnabled(!me.isScreenShareEnabled))}><MonitorUp /></button>}
         </>}
         <button className="leave" aria-label="Leave call" onClick={leave}><PhoneOff /></button>
       </div>

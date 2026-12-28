@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { errorMessage } from "../lib/chat";
+import { errorMessage, type Flags } from "../lib/chat";
 
-export function Preferences({ user }: { user: number }) {
+export function Preferences({ user, flags }: { user: string; flags: Flags }) {
   const [alerts, setAlerts] = useState(localStorage.getItem(`alerts:${user}`) === "yes");
   const [error, setError] = useState("");
   async function notifications(checked: boolean) {
@@ -18,7 +18,7 @@ export function Preferences({ user }: { user: number }) {
     }
   }
   return <div className="stack">
-    <label>Theme on this device
+    {flags.themes && <label>Theme on this device
       <select defaultValue={document.documentElement.dataset.theme} onChange={event => {
         localStorage.setItem(`theme:${user}`, event.target.value);
         document.documentElement.dataset.theme = event.target.value;
@@ -27,9 +27,9 @@ export function Preferences({ user }: { user: number }) {
         <option value="dark">Midnight</option>
         <option value="contrast">High contrast</option>
       </select>
-    </label>
-    <label className="choice"><input type="checkbox" checked={alerts} onChange={e => notifications(e.target.checked)} />
-      Desktop alerts while ChaiM is open</label>
+    </label>}
+    {flags.alerts && <label className="choice"><input type="checkbox" checked={alerts} onChange={e => notifications(e.target.checked)} />
+      Desktop alerts while ChaiM is open</label>}
     {error && <p className="error" role="alert">{error}</p>}
   </div>;
 }

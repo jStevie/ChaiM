@@ -86,17 +86,6 @@ dialog p { margin-top: 10px; }
 .account .eyebrow { color: var(--accent); }
 .workspace, .navigation { display: flex; height: 100dvh; overflow: hidden; }
 .navigation, .member-panel { flex: none; }
-.rail {
-  display: flex; align-items: center; flex-direction: column; gap: 14px;
-  width: 76px; background: var(--rail); overflow-y: auto; padding: 15px 0;
-}
-.logo { margin-bottom: 8px; }
-.rail > button {
-  position: relative; color: white; width: 46px; height: 46px; flex-shrink: 0;
-  border-radius: 16px; background: #ffffff18; font-weight: 700;
-}
-.rail > button[aria-current=true], .rail > button:hover { background: #acf1cf; color: var(--rail); }
-.dot { position: absolute; top: 0; right: 0; width: 10px; height: 10px; border-radius: 100%; background: #ffb868; }
 .sidebar, .members {
   width: 242px; display: flex; flex-direction: column; background: var(--panel);
   border-right: 1px solid var(--line); height: 100%;
@@ -112,6 +101,15 @@ dialog p { margin-top: 10px; }
 .channels h3, .people h3 { padding: 12px 10px; }
 .channels .link { margin-top: 18px; font-size: .88rem; }
 .channels small { display: block; overflow-wrap: anywhere; }
+.channel-row { display: flex; align-items: center; }
+.channel-row .channel { flex: 1; min-width: 0; width: auto; }
+.channel-row .part { opacity: .55; padding: 6px; }
+.channel-row .part:hover { opacity: 1; }
+.channel-controls { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 8px; }
+.entry-options { display: grid; justify-items: start; margin-top: 18px; }
+.entry-options .link { padding-left: 0; }
+.command-list { display: grid; gap: 9px; padding: 14px 0 0 18px; }
+.command-list code { font-weight: 700; color: var(--accent); margin-right: 6px; }
 .channel { width: 100%; margin-bottom: 3px; color: var(--muted); gap: 10px; }
 .channel[aria-current=true] { background: var(--tint); color: var(--accent); font-weight: 680; }
 .channel b { background: #116c60; color: white; border-radius: 12px; font-size: .75rem; padding: 0 6px; }
@@ -175,6 +173,34 @@ article strong { font-weight: 660; margin-right: 5px; }
 }
 .compose .primary { padding: 10px; }
 .compose > small { display: block; margin-top: 8px; text-align: right; }
+.community-rail {
+  width: 62px; background: var(--rail); display: flex; flex-direction: column;
+  align-items: center; padding: 14px 0; gap: 12px; overflow-y: auto;
+}
+.community-rail button {
+  color: #def8ef; background: #26585a; width: 42px; height: 42px; flex: none; position: relative;
+}
+.community-rail button[aria-current=true], .community-rail button:hover { color: #123f40; background: #acf1cf; }
+.community-rail b { position: absolute; right: -6px; bottom: -6px; font-size: .72rem; border-radius: 12px; padding: 1px 6px; background: #ffc674; color: #123f40; }
+.community-heading { margin-top: 12px; }
+.community-heading h3, .friend strong { overflow-wrap: anywhere; }
+.friend, .access-row { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.friend .stack { margin-top: 8px; }
+.global-entry { margin: 8px; }
+dialog:has(.global-settings) { width: min(620px, 94vw); max-height: 90dvh; }
+.global-settings nav, .preset-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0; }
+.global-settings nav { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.global-settings nav [aria-current=true], .preset-row button { color: var(--accent); background: var(--tint); }
+.preset-row button[aria-pressed=true] { outline: 2px solid var(--accent); }
+.settings-group, .operation { padding: 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); min-width: 0; }
+.settings-group summary { cursor: pointer; font-weight: 650; }
+.settings-group > div, .settings-group > label { margin-top: 12px; }
+.settings-group .choice input, .global-settings .choice input, .setup .choice input { flex: none; }
+.settings-group small { display: block; }
+.global-settings .stack { grid-template-columns: minmax(0, 1fr); }
+.review-bar { position: sticky; bottom: -24px; padding: 12px 0; border-top: 1px solid var(--line); background: var(--bg); }
+.global-settings ul { margin: 0; padding-left: 20px; }
+.setup .welcome { padding-bottom: 12vh; }
 .mobile { display: none; }
 @media (max-width:1099px) {
   .member-panel { display: none; }

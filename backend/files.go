@@ -11,6 +11,11 @@ import (
 
 const maxFile = 5 << 20
 
+type attachment struct {
+	name, mime string
+	data       []byte
+}
+
 func (q *request) upload() (any, error) {
 	q.r.Body = http.MaxBytesReader(q.w, q.r.Body, maxFile+(64<<10))
 	if err := q.r.ParseMultipartForm(maxFile); err != nil {
@@ -22,6 +27,9 @@ func (q *request) upload() (any, error) {
 	}
 	defer file.Close()
 	body := strings.TrimSpace(q.r.PostFormValue("body"))
+	if strings.HasPrefix(body, "/") {
+		return nil, invalid("Commands cannot be sent as captions.")
+	}
 	if utf8.RuneCountInString(body) > 4000 || header.Size < 1 || header.Size > maxFile || len(header.Filename) > 255 {
 		return nil, invalid("Use a non-empty file up to 5 MB, a short filename and a caption up to 4000 characters.")
 	}
@@ -30,30 +38,27 @@ func (q *request) upload() (any, error) {
 		return nil, err
 	}
 	contentType := http.DetectContentType(data)
+	if contentType == "image/gif" {
+		if !q.flags["gifs"] {
+			return nil, invalid("GIF uploads are turned off.")
+		}
+	} else if !q.flags["uploads"] {
+		return nil, invalid("File uploads are turned off.")
+	}
 	switch contentType {
 	case "image/png", "image/jpeg", "image/gif", "image/webp":
 	default:
 		contentType = "application/octet-stream"
 	}
-	var id int
-	err = q.db.QueryRow(q, `WITH sent AS (
-		INSERT INTO messages(channel_id,user_id,body)
-		SELECT channel_id,user_id,$1 FROM access WHERE user_id=$2 AND channel_id=$3 RETURNING id
-	) INSERT INTO attachments SELECT id,$4,$5,$6 FROM sent RETURNING message_id`,
-		body, q.user, q.id(), header.Filename, contentType, data).Scan(&id)
-	if err != nil {
-		return nil, err
-	}
-	q.notifyChannel(q.id(), q.user)
-	return id, nil
+	return q.post(q.id(), body, &attachment{name: header.Filename, mime: contentType, data: data})
 }
 
 func (q *request) download() (any, error) {
 	var name, contentType string
 	var data []byte
-	err := q.db.QueryRow(q, `SELECT f.filename,f.mime,f.content FROM attachments f
+	err := q.db.QueryRowContext(q, `SELECT f.filename,f.mime,f.content FROM attachments f
 		JOIN messages m ON m.id=f.message_id JOIN access a ON m.channel_id=a.channel_id
-		WHERE m.id=$1 AND a.user_id=$2`, q.id(), q.user).Scan(&name, &contentType, &data)
+		WHERE m.id=?1 AND a.user_id=?2 AND (m.queued_until IS NULL OR m.queued_until>datetime('now','subsec'))`, q.id(), q.user).Scan(&name, &contentType, &data)
 	if err != nil {
 		return nil, err
 	}

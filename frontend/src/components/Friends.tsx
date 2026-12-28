@@ -1,57 +1,70 @@
 import { useState } from "react";
-import { Check, UserPlus, X } from "lucide-react";
-import { api, errorMessage, type Friend } from "../lib/chat";
+import { Users } from "lucide-react";
+import { api, type Snapshot } from "../lib/chat";
 import { ActionForm, Modal } from "./Common";
 import type { Navigate } from "./Navigation";
 
-export function Friends({ friends, select, refresh }: {
-  friends: Friend[]; select: Navigate; refresh: () => Promise<void>;
+export function Friends({ state, select, refresh }: {
+  state: Snapshot; select: Navigate; refresh: () => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState("");
-  const incoming = friends.filter(f => f.status === "received").length;
-  async function respond(username: string, action: string) {
-    setError("");
-    try {
-      await api("friends", { username, action });
-      await refresh();
-    } catch (cause) {
-      setError(errorMessage(cause));
-    }
+  const { me, flags, friends } = state;
+  const showFriends = me.identified && flags.friends;
+  const createGroup = me.identified && flags.groups && (!flags.groupFriends || flags.friends);
+  const nickname = flags.nicknameDMs && (me.identified || flags.guestDMs);
+  const message = flags.direct && !flags.dmFriends && (me.identified || nickname);
+  if (!showFriends && !message && !createGroup) return null;
+  const title = showFriends ? "Friends" : "New conversation";
+  const incoming = friends.filter(f => !f.accepted && !f.outgoing).length;
+
+  async function friend(action: string, nickname: string) {
+    await api("friends", { action, nickname });
+    await refresh();
+  }
+  async function start(path: string, data: object) {
+    const id = await api<number>(path, data);
+    setOpen(false);
+    select(id);
   }
   return <>
-    <button className="channel" onClick={() => setOpen(true)}><UserPlus /><span>Friends</span>
-      {incoming > 0 && <b>{incoming}</b>}</button>
-    <h3>Private chats</h3>
-    {open && <Modal title="Friends" close={() => setOpen(false)}>
-      <ActionForm label="Send friend request" submit={async fields => {
-        await api("friends", { username: fields.get("username"), action: "request" });
-        await refresh();
-      }}>
-        <label>Friend's username<input name="username" placeholder="username" required /></label>
-      </ActionForm>
-      {error && <p className="error" role="alert">{error}</p>}
-      <ActionForm label="Open private chat" submit={async fields => {
-        const users = fields.getAll("friends").map(Number);
-        const id = await api<number>("conversations", { users, name: fields.get("name") });
-        setOpen(false);
-        select(id);
-      }}>
-        {friends.map(f => <div className="row" key={f.id}>
-          <label className="choice">
-            {f.status === "friend" && <input type="checkbox" value={f.id} name="friends" />}
-            @{f.username}
-          </label>
-          <div>
-            {f.status === "sent" && <small>Sent</small>}
-            {f.status === "received" && <button type="button" className="icon" aria-label={`Accept ${f.username}`}
-              onClick={() => respond(f.username, "accept")}><Check /></button>}
-            <button type="button" className="icon" aria-label={`Remove ${f.username}`} onClick={() => respond(f.username, "remove")}><X /></button>
+    <button className="link" onClick={() => setOpen(true)}><Users /> {title}{incoming > 0 && ` (${incoming})`}</button>
+    {open && <Modal title={title} close={() => setOpen(false)}>
+      {showFriends && <>
+        {flags.requests && <ActionForm label="Send friend request" submit={fields => friend("request", String(fields.get("nickname")))}>
+          <label>Registered nickname<input name="nickname" required maxLength={24} /></label>
+        </ActionForm>}
+        {friends.map(f => <div className="friend" key={f.id}>
+          <strong>{flags.displayNames ? f.display : f.name}</strong> <small>@{f.name}</small>
+          {!f.accepted && <p>{f.outgoing ? "Request sent" : "Wants to be friends"}</p>}
+          <div className="row">
+            {!f.accepted && !f.outgoing && flags.requests &&
+              <ActionForm label="Accept" submit={() => friend("accept", f.name)} />}
+            {f.accepted && flags.direct && <ActionForm label="Message" submit={() => start("private", { account: f.name })} />}
+            <ActionForm label={f.accepted ? "Remove friend" : f.outgoing ? "Cancel request" : "Decline"}
+              submit={() => friend("remove", f.name)} />
           </div>
         </div>)}
-        <label>Group name<input name="name" maxLength={40} placeholder="Only for groups" /></label>
-        <small>Select one friend for a direct chat, or 2-9 for a group. Removing friends doesn't erase existing chats.</small>
-      </ActionForm>
+      </>}
+      {message && <ActionForm label="Open private chat" submit={fields => start("private", Object.fromEntries(fields))}>
+        {me.identified ? <label>Registered account<input name="account" required maxLength={24} /></label>
+          : <label>Current nickname<input name="nickname" required maxLength={24} /></label>}
+      </ActionForm>}
+      {message && nickname && me.identified && <ActionForm label="Message nickname" submit={fields => start("private", Object.fromEntries(fields))}>
+        <label>Current nickname<input name="nickname" required maxLength={24} /></label>
+      </ActionForm>}
+      {createGroup && <ActionForm label="Create private group" submit={fields => {
+        const members = flags.groupFriends ? fields.getAll("invite")
+          : String(fields.get("names")).split(",").map(n => n.trim()).filter(Boolean);
+        return start("groups", { name: fields.get("name"), members });
+      }}>
+        <label>Group name<input name="name" required maxLength={50} /></label>
+        {flags.groupFriends ? <>
+          <p>Choose 2-9 friends.</p>
+          {friends.filter(f => f.accepted).map(f => <label key={f.id} className="choice">
+            <input type="checkbox" name="invite" value={f.name} /> @{f.name}
+          </label>)}
+        </> : <label>2-9 registered nicknames, separated by commas<input name="names" required /></label>}
+      </ActionForm>}
     </Modal>}
   </>;
 }

@@ -1,34 +1,69 @@
+export type Role = "owner" | "moderator" | "member";
+export type Feature =
+  | "guests" | "registration" | "nickChanges" | "extraNicks" | "identification" | "recovery"
+  | "communities" | "communityBar" | "communityUnread" | "createCommunity" | "joinCommunity"
+  | "copyInvite" | "replaceInvite" | "commons" | "autoJoin" | "communityChannels" | "communityRoles" | "ban" | "restoreMember"
+  | "standalone" | "joinCreate" | "guestCreate" | "guestModeration" | "registerChannels" | "history" | "listings"
+  | "commands" | "uploads" | "gifs" | "reactions" | "friends" | "requests" | "direct" | "nicknameDMs" | "guestDMs"
+  | "offline" | "dmFriends" | "groups" | "groupFriends" | "calls" | "camera" | "screen"
+  | "displayNames" | "groupMembers" | "themes" | "alerts" | "emoji" | "search";
+export type Flags = Record<Feature, boolean>;
+export interface EntryOptions extends Pick<Flags, "guests" | "registration" | "recovery"> {
+  version: string;
+  setup: boolean;
+  preset: string;
+}
+export interface Community {
+  id: number;
+  name: string;
+  commons: boolean;
+  role: Role;
+  invite: string;
+}
+export interface Friend {
+  id: number;
+  name: string;
+  display: string;
+  accepted: boolean;
+  outgoing: boolean;
+}
 export interface Person {
   id: number;
   username: string;
   display: string;
   bio: string;
+  identified: boolean;
+  primary_nickname: string | null;
+  enforce_identification: boolean;
+  staff?: boolean;
+  guest?: boolean;
 }
-
-export type Role = "owner" | "moderator" | "member";
 export interface Member extends Person {
   online: boolean;
   role: Role;
 }
-export interface Friend extends Person {
-  status: "friend" | "sent" | "received";
-}
-export interface Space {
-  id: number;
-  name: string;
-  invite: string;
-  role: Role;
-  banned: Pick<Person, "id" | "username">[];
-}
 export interface Channel {
   id: number;
   name: string;
-  space: number | null;
+  direct: boolean;
+  private_group: boolean;
+  community_id: number | null;
+  conversation_key: string;
+  can_send: boolean;
+  registered: boolean;
+  keep_history: boolean;
+  listed: boolean;
+  created_by: number | null;
+  role: Role;
   unread: number;
+}
+export interface DirectoryChannel {
+  id: number;
+  name: string;
 }
 export interface Message {
   id: number;
-  author: number;
+  author: number | null;
   display: string;
   body: string;
   created: string;
@@ -39,13 +74,31 @@ export interface Message {
 }
 export const reactions = { like: "\u{1f44d}", love: "\u2764\ufe0f", laugh: "\u{1f602}", party: "\u{1f389}" };
 export interface Snapshot {
+  identity: string;
+  version: string;
+  admin: boolean;
+  sections: string[];
+  flags: Flags;
+  communities: Community[];
+  friends: Friend[];
+  bans: { community_id: number; id: number; name: string }[];
   me: Person;
-  spaces: Space[];
   channels: Channel[];
+  directory: DirectoryChannel[];
   active: number;
   members: Member[];
-  friends: Friend[];
   messages: Message[];
+}
+
+export function channelTitle(channel: Channel) {
+  return channel.direct || channel.private_group ? channel.name : `#${channel.name}`;
+}
+
+export function canMessage(state: Snapshot, person: Person) {
+  const { flags, me, friends } = state;
+  if (!flags.direct || me.id === person.id) return false;
+  if (flags.dmFriends) return flags.friends && friends.some(f => f.id === person.id && f.accepted);
+  return me.identified && person.identified || flags.guests && flags.guestDMs && flags.nicknameDMs;
 }
 
 export class RequestError extends Error {
@@ -68,6 +121,9 @@ export async function api<T = boolean>(path: string, body?: object, method = bod
     const message = response.headers.get("Content-Type")?.includes("application/json")
       ? (await response.json()).error
       : `Request failed (${response.status}).`;
+    if (response.status === 503 && message.startsWith("Reconnecting")) {
+      window.dispatchEvent(new Event("chaim:reconnecting"));
+    }
     throw new RequestError(message, response.status);
   }
   return response.json();

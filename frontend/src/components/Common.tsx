@@ -9,8 +9,8 @@ export function Mark() {
   </svg>;
 }
 
-export function Avatar({ name, id }: { name: string; id: number }) {
-  return <span className={`avatar hue${id % 5}`} aria-hidden="true">{Array.from(name)[0]?.toUpperCase()}</span>;
+export function Avatar({ name, id }: { name: string; id: number | null }) {
+  return <span className={`avatar hue${Math.abs(id ?? 0) % 5}`} aria-hidden="true">{Array.from(name)[0]?.toUpperCase()}</span>;
 }
 
 export function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {

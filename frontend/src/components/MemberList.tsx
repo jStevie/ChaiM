@@ -1,43 +1,80 @@
 import { useState } from "react";
-import { Crown, Shield, X } from "lucide-react";
-import { api, type Snapshot, type Space } from "../lib/chat";
+import { Shield, X } from "lucide-react";
+import { api, canMessage, type Member, type Snapshot } from "../lib/chat";
 import { ActionForm, Avatar, Modal } from "./Common";
+import type { Navigate } from "./Navigation";
 
-export function MemberList({ state, space, close, refresh }: {
-  state: Snapshot; space?: Space; close: () => void; refresh: () => Promise<void>;
+export function MemberList({ state, close, refresh, select }: {
+  state: Snapshot; close: () => void; refresh: () => Promise<void>; select: Navigate;
 }) {
   const [selected, setSelected] = useState<number>();
   const person = state.members.find(m => m.id === selected);
+  const { flags, me } = state;
+  const channel = state.channels.find(c => c.id === state.active);
+  const scope = channel?.community_id ? "Community" : "Channel";
+  const mayModerate = channel && !channel.community_id && !channel.private_group && !channel.direct &&
+    (channel.role === "owner" || me.staff);
+  const title = (member: Member) => flags.displayNames ? member.display : member.username;
+  function item(member: Member) {
+    return <button key={member.id} onClick={() => setSelected(member.id)}>
+      <Avatar name={title(member)} id={member.id} /><span>{title(member)}</span>
+      {member.role === "owner" && <strong aria-label={`${scope} Owner`}>Owner</strong>}
+      {member.role === "moderator" && <Shield aria-label={`${scope} Moderator`} />}
+    </button>;
+  }
+  async function changeRole(role: string) {
+    await api(`communities/${channel?.community_id}/role`, { user: selected, role });
+    await refresh();
+    setSelected(undefined);
+  }
   return <aside className="members">
-    <div className="bar"><h2>Members <small>{state.members.length}</small></h2>
+    <div className="bar"><h2>{flags.groupMembers ? "Members" : "Here now"} <small>{state.members.length}</small></h2>
       <button className="icon" aria-label="Close members" onClick={close}><X /></button></div>
     <div className="people">
-      {[true, false].map(online => {
-        const members = state.members.filter(m => m.online === online);
-        return members.length > 0 && <section key={String(online)}>
-          <h3>{online ? "Online" : "Offline"} &middot; {members.length}</h3>
-          {members.map(m => <button key={m.id} onClick={() => setSelected(m.id)}>
-            <Avatar name={m.display} id={m.id} /><span>{m.display}</span>
-            {m.role === "owner" && <Crown aria-label="Owner" />}
-            {m.role === "moderator" && <Shield aria-label="Moderator" />}
-          </button>)}
-        </section>;
-      })}
+      {flags.groupMembers ? <>
+        <h3>Online</h3>{state.members.filter(m => m.online).map(item)}
+        <h3>Offline</h3>{state.members.filter(m => !m.online).map(item)}
+      </> : state.members.map(item)}
     </div>
-    {person && <Modal title={person.display} close={() => setSelected(undefined)}>
-      <p>@{person.username} &middot; {person.role}</p><p>{person.bio}</p>
-      {space && person.id !== state.me.id && person.role !== "owner" &&
-        (space.role === "owner" || (space.role === "moderator" && person.role === "member")) &&
-        <ActionForm key={person.role} label="Apply role" submit={async fields => {
-          await api(`spaces/${space.id}/role`, { user: person.id, role: fields.get("role") });
+    {person && <Modal title={title(person)} close={() => setSelected(undefined)}>
+      <p>{person.identified
+        ? `Identified as ${person.primary_nickname ?? person.username}`
+        : "Unidentified"}</p>
+      {person.display !== person.username && <p>Display name: {person.display}</p>}
+      <p>{person.role === "member" ? "Member" : `${scope} ${person.role === "owner" ? "Owner" : "Moderator"}`} {person.online ? "· online" : "· away"}</p>
+      {person.bio && <p>{person.bio}</p>}
+      {canMessage(state, person) && <ActionForm label="Private message" submit={async () => {
+        const channel = await api<number>("private", person.identified && me.identified
+          ? { account: person.primary_nickname } : { nickname: person.username });
+        setSelected(undefined);
+        select(channel);
+      }} />}
+      {flags.friends && flags.requests && me.identified && person.identified && me.id !== person.id &&
+        !state.friends.some(f => f.id === person.id) && <ActionForm label="Send friend request" submit={async () => {
+          await api("friends", { nickname: person.primary_nickname, action: "request" });
+          await refresh();
+        }} />}
+      {channel?.community_id && person.id !== me.id && person.role !== "owner" && <>
+        {flags.communityRoles && channel.role === "owner" &&
+          <ActionForm label={person.role === "moderator" ? "Remove Community Moderator" : "Make Community Moderator"}
+            submit={() => changeRole(person.role === "moderator" ? "member" : "moderator")} />}
+        {flags.ban && (channel.role === "owner" || channel.role === "moderator" && person.role === "member") &&
+          <ActionForm label="Ban from Community" submit={() => changeRole("banned")}>
+            <label className="choice"><input type="checkbox" required /> Remove access to this Community and its calls</label>
+          </ActionForm>}
+      </>}
+      {mayModerate && person.id !== me.id && person.role !== "owner" && (person.identified || flags.guestModeration) &&
+        <ActionForm key={person.role} label="Set channel role" submit={async fields => {
+          await api(`channels/${state.active}/role`, { user: person.id, role: fields.get("role") });
           await refresh();
           setSelected(undefined);
         }}>
-          <label>Server role<select name="role" defaultValue={person.role}>
+          <label>Role<select name="role" defaultValue={person.role}>
             <option value="member">Member</option>
-            {space.role === "owner" && <option value="moderator">Moderator</option>}
-            <option value="banned">Ban from this server</option>
+            <option value="moderator">Moderator</option>
           </select></label>
+          {!person.identified && person.role === "moderator" &&
+            <small>This guest moderator role ends when their guest session expires.</small>}
         </ActionForm>}
     </Modal>}
   </aside>;

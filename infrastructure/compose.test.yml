@@ -1,0 +1,84 @@
+services:
+  calls:
+    volumes:
+      - ./calls.test.yaml:/etc/chaim.yaml:ro
+    ports: !override
+      - "127.0.0.1:37881:37881"
+
+  primary:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: chaim
+      POSTGRES_PASSWORD: local-only-test-password
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ../infrastructure/test-role.sql:/docker-entrypoint-initdb.d/001-role.sql:ro
+      - ../backend/schema.sql:/docker-entrypoint-initdb.d/002-schema.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "chaim"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: chaim
+      POSTGRES_PASSWORD: local-only-test-password
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ../infrastructure/test-role.sql:/docker-entrypoint-initdb.d/001-role.sql:ro
+      - ../backend/schema.sql:/docker-entrypoint-initdb.d/002-schema.sql:ro
+      - ../backend/sync.sql:/docker-entrypoint-initdb.d/003-sync.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "chaim"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    ports: !override
+      - "127.0.0.1:33210:3210"
+      - "127.0.0.1:37880:7880"
+    volumes:
+      - type: tmpfs
+        target: /data
+        tmpfs:
+          mode: 01777
+    environment:
+      DATABASE_URL: &test-database postgresql://chaim_app:test-only-password@database:5432/chaim?sslmode=disable
+      CHAIM_LOCAL_URL: &test-primary postgresql://chaim_app:test-only-password@primary:5432/chaim?sslmode=disable
+      CHAIM_POSTGRES_URL: ""
+      CHAIM_SUPABASE_URL: ""
+      CHAIM_AZURE_URL: ""
+      CHAIM_AWS_URL: ""
+      CHAIM_GOOGLE_URL: ""
+      CHAIM_HTTP_PORT: "33210"
+      CHAIM_LIVEKIT_SIGNAL_PORT: "37880"
+    depends_on:
+      database:
+        condition: service_healthy
+      primary:
+        condition: service_healthy
+
+  storage-check:
+    profiles: ["checks"]
+    image: golang:1.26-alpine
+    working_dir: /api
+    command: ["go", "test", "-count=1", "-v", "./..."]
+    environment:
+      CGO_ENABLED: "0"
+      CHAIM_CHECK_DATABASE: *test-database
+      CHAIM_LOCAL_URL: *test-primary
+      CHAIM_CHECK_REDIS: "redis:6379"
+    volumes:
+      - ../backend:/api:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+      database:
+        condition: service_healthy
+      primary:
+        condition: service_healthy
