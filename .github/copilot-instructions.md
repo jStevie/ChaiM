@@ -1,0 +1,47 @@
+# ChaiM change workflow
+
+Use plain English. Describe what the user will see or experience, not just
+code names. Treat questions and requests to identify something as read-only.
+
+## Before editing
+
+1. Read the [project map](../PROJECT_MAP.md) for service or setup requests
+   and the [screen map](../COMPONENT_MAP.md) for interface requests. Accept
+   a description or screenshot instead of requiring technical terms.
+2. Inspect the relevant files and existing changes without modifying anything.
+   ChaiM is the React/Next.js app in `frontend` and the Go service in `backend`.
+   Use `infrastructure/compose.yml` for ChaiM, never the legacy root Compose
+   file. Don't start Stoat or modify its files or data as part of ChaiM work.
+   Confirm the target against the actual source. If it is missing, explain
+   what's missing and stop. Don't substitute a deployment change.
+3. If the target is ambiguous, ask a focused question. Distinguish appearance
+   from behavior, one screen from all screens, and a running server from future
+   installs.
+4. Present a short plan: **Target and change**, **What stays the same**,
+   **Files and why**, **Possible side effects**, **How we'll check**.
+   Wait for explicit approval of that plan before editing. Approval covers
+   only the stated change and files.
+
+## While working
+
+- Make the smallest approved change. Preserve existing user edits. No unrelated
+  cleanup, formatting, redesigns, dependency updates or feature additions.
+- Stop and get renewed approval if another file, shared style, shared behavior
+  or wider impact becomes necessary. Explain which other screens or users
+  could be affected.
+- If an approved change alters how a map identifies a part or its location,
+  include the relevant map update in the plan. Keep existing numbers stable.
+  Only add verified source paths. Don't rewrite the maps for routine edits.
+- Don't regenerate settings, restart services, deploy, commit or push without
+  explicit approval for that action. Never show or commit private settings or
+  secrets.
+
+## After editing
+
+Compare the actual changes with the approved plan and the starting state.
+Check the requested result and nearby behavior that should remain unchanged.
+Use the [testing guide](../TESTING_INSTRUCTIONS.md). Never run account-creating
+browser tests against the user's personal workspace.
+List every file you changed and why, what you verified, anything you couldn't
+verify, and simple steps the user can follow to check the result. Distinguish
+changes on disk from changes live on a server.
