@@ -3,6 +3,31 @@
 Use plain English. Describe what the user will see or experience, not just
 code names. Treat questions and requests to identify something as read-only.
 
+## Feature baseline
+
+ChaiM must keep Stoat's features and much of its look and feel. The
+[feature baseline](../FEATURE_BASELINE.md) lists them.
+
+- The old local `origin` branch is the preserved deployment reference. It pins
+  Stoat server `v0.16.5` and web `7e46da7`, but contains no Stoat web/server
+  source. Never treat that wrapper as a complete UI or feature inventory.
+- The committed [full parity plan](../plan.md) records the deployment-derived
+  gaps and the required Stoat settings, home, discovery, profile/status and
+  context-menu surfaces. Read it for any parity, restoration or redesign task.
+- Parity includes behavior and look-and-feel, not only labels or visible
+  buttons. A feature is Present only after its permission, persistence, live
+  update, storage/export and error behavior are implemented and tested.
+- The origin-branch audit requires invite-only registration, CAPTCHA, PWA
+  behavior, web/mobile push, online GIFs, link/media proxying, whitelabel
+  assets, separate avatar/background/icon/banner/emoji assets, external/object
+  storage and encrypted media options to be considered. Do not silently
+  classify these as out of scope.
+- Never remove, hide, switch off by default or weaken a Present or Partial
+  feature without the user's explicit sign-off naming that feature.
+- "Removed" or "missing" means compared with the Stoat baseline unless the
+  user says otherwise. Ask if unsure.
+- Update the feature's status in the same change that adds or alters it.
+
 ## Before editing
 
 1. Read the [project map](../PROJECT_MAP.md) for service or setup requests
@@ -10,8 +35,9 @@ code names. Treat questions and requests to identify something as read-only.
    a description or screenshot instead of requiring technical terms.
 2. Inspect the relevant files and existing changes without modifying anything.
    ChaiM is the React/Next.js app in `frontend` and the Go service in `backend`.
-   It uses optional guest nicknames and top-level channels, not servers or
-   friend/group-chat features. Use `infrastructure/compose.yml` for ChaiM,
+   It offers Communities (formerly servers), top-level channels, optional
+   guest nicknames, Friends, direct messages and private groups, each
+   controlled in Global Settings. Use `infrastructure/compose.yml` for ChaiM,
    never the legacy root Compose file. Don't start Stoat or modify its files or
    data as part of ChaiM work. Confirm the target against the actual source. If
    it is missing, explain what's missing and stop. Don't substitute a
@@ -20,7 +46,8 @@ code names. Treat questions and requests to identify something as read-only.
    from behavior, one screen from all screens, and a running server from future
    installs.
 4. Present a short plan: **Target and change**, **What stays the same**,
-   **Files and why**, **Possible side effects**, **How we'll check**.
+   **What disappears or changes** (name any baseline feature affected, or say
+   none), **Files and why**, **Possible side effects**, **How we'll check**.
    Wait for explicit approval of that plan before editing. Approval covers
    only the stated change and files.
 
