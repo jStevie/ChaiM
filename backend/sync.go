@@ -28,20 +28,27 @@ type exportTable struct {
 // Parent rows go first on insert and last on delete. Staff is deliberately
 // absent: the restricted application login cannot assign that privilege.
 var exportTables = []exportTable{
-	{"users", "id", "account_key,username,display,bio,password,primary_nickname,enforce_identification,created"},
+	{"users", "id", "account_key,username,display,bio,password,primary_nickname,enforce_identification,presence,status,created"},
+	{"account_invites", "code", "created_by,used_by,expires,created"},
 	{"registered_nicknames", "nickname", "user_id"},
 	{"sessions", "digest", "user_id,guest,expires,created"},
 	{"nickname_claims", "nickname", "user_id,expires"},
-	{"communities", "id", "name,invite,commons"},
+	{"communities", "id", "name,invite,commons,description,listed"},
 	{"community_members", "community_id,user_id", "role"},
 	{"friendships", "requester,recipient", "accepted"},
 	{"channels", "id", "name,created_by,registered,keep_history,listed,direct_key,community_id,private_group,conversation_key,created"},
 	{"channel_members", "channel_id,user_id", "role,joined"},
-	{"messages", "id", "channel_id,user_id,author_nick,body,recipient_id,queued_until,created,edited"},
+	{"messages", "id", "channel_id,user_id,author_nick,body,recipient_id,queued_until,created,edited,reply_to,mentions,pinned"},
 	{"attachments", "message_id", "filename,mime,content"},
 	{"reactions", "message_id,user_id,emoji", ""},
 	{"reads", "channel_id,user_id", "last_id"},
 }
+
+// Backups made before replies, mentions and pins lack the last three message
+// columns. Restore fills in their defaults: no reply, no mentions, unpinned.
+var newUserFields = []any{"online", ""}
+var newCommunityFields = []any{"", false}
+var newMessageFields = []any{nil, "", false}
 
 func (t exportTable) slots() string {
 	return strings.Join([]string{"k1", "k2", "k3"}[:1+strings.Count(t.keys, ",")], ",")
@@ -176,6 +183,9 @@ func (worker *exportWorker) loop(ctx context.Context, db *sql.DB, databaseURL st
 				reason = "PostgreSQL error " + pgErr.Code
 				if pgErr.Code == "42P01" {
 					reason = "an administrator must prepare an empty destination with schema.sql and sync.sql"
+				}
+				if pgErr.Code == "42703" {
+					reason = "an administrator must apply upgrade.sql to the destination"
 				}
 			}
 			worker.report("Retrying: " + reason)

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"testing"
 )
@@ -54,6 +55,36 @@ func TestSettingsAuthorityAndRevision(t *testing.T) {
 	}
 	if err := s.initialize(t.Context(), s.root); err != nil || !s.flags["guests"] || s.flags["communities"] {
 		t.Fatal("IRC not persisted", err)
+	}
+}
+
+func TestSavedSettingsGainNewSwitches(t *testing.T) {
+	s := seedAdmin(t)
+	saved := preset("Classic")
+	for _, key := range []string{"replies", "mentions", "formatting", "pins", "inviteRegistration"} {
+		delete(saved, key)
+	}
+	saved["emoji"] = false
+	reload := func(f features) error {
+		t.Helper()
+		raw, err := json.Marshal(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		execLocal(t, s.db.DB, "UPDATE app_meta SET options=?1", string(raw))
+		if err = s.db.Close(); err != nil {
+			t.Fatal(err)
+		}
+		s.flags = nil
+		return s.initialize(t.Context(), s.root)
+	}
+	if err := reload(saved); err != nil || !s.flags["replies"] || !s.flags["mentions"] || !s.flags["formatting"] ||
+		!s.flags["pins"] || s.flags["inviteRegistration"] || s.flags["emoji"] {
+		t.Fatal("earlier settings were not upgraded", err)
+	}
+	saved["unknown"] = true
+	if reload(saved) == nil {
+		t.Fatal("accepted an unknown switch")
 	}
 }
 

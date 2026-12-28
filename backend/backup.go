@@ -347,7 +347,7 @@ func (s *server) readBackup(name, id string, stage visitRow) (features, error) {
 	dec.UseNumber()
 	dec.DisallowUnknownFields()
 	var header backupHeader
-	if dec.Decode(&header) != nil || header.Installation != id || validateFlags(header.Flags) != nil {
+	if dec.Decode(&header) != nil || header.Installation != id || validateFlags(addNewSwitches(header.Flags)) != nil {
 		return nil, badSnapshot
 	}
 	tables := map[string]exportTable{}
@@ -363,6 +363,19 @@ func (s *server) readBackup(name, id string, stage visitRow) (features, error) {
 			break
 		}
 		t, ok := tables[row.Table]
+		if err == nil && ok {
+			switch {
+			case t.name == "users" && len(row.Values) == strings.Count(t.columns(), ",")-len(newUserFields)+1:
+				created := row.Values[len(row.Values)-1]
+				values := append([]any{}, row.Values[:len(row.Values)-1]...)
+				values = append(values, newUserFields...)
+				row.Values = append(values, created)
+			case t.name == "communities" && len(row.Values) == strings.Count(t.columns(), ",")-len(newCommunityFields)+1:
+				row.Values = append(row.Values, newCommunityFields...)
+			case t.name == "messages" && len(row.Values) == strings.Count(t.columns(), ",")-len(newMessageFields)+1:
+				row.Values = append(row.Values, newMessageFields...)
+			}
+		}
 		if err != nil || !ok || len(row.Values) != 1+strings.Count(t.columns(), ",") {
 			return nil, badSnapshot
 		}

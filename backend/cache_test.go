@@ -2,7 +2,11 @@ package main
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
 
@@ -130,6 +134,53 @@ func TestPostgreSQLPrimaryAndCaches(t *testing.T) {
 		}
 		if w = postJSON(h, "groups", token, map[string]any{"name": "Group", "members": []string{"first", "second"}}); w.Code != 200 {
 			t.Fatal(w.Code, w.Body)
+		}
+		if w = postJSON(h, "channels/1/messages", "first", map[string]any{"body": "for @second"}); w.Code != 200 {
+			t.Fatal("PostgreSQL mention", w.Code, w.Body)
+		}
+		var id int64
+		var mentions string
+		if err = s.db.QueryRow("SELECT id,mentions FROM messages WHERE body='for @second'").Scan(&id, &mentions); err != nil || mentions != ",2," {
+			t.Fatal("PostgreSQL mentions", mentions, err)
+		}
+		if w = postJSON(h, "channels/1/messages", "second", map[string]any{"body": "answer", "replyTo": id}); w.Code != 200 {
+			t.Fatal("PostgreSQL reply", w.Code, w.Body)
+		}
+		if w = postJSON(h, fmt.Sprintf("messages/%d/pin", id), "first", map[string]any{"pinned": true}); w.Code != 200 {
+			t.Fatal("PostgreSQL pin", w.Code, w.Body)
+		}
+		r := httptest.NewRequest("GET", "/api/state?channel=1", nil)
+		r.AddCookie(&http.Cookie{Name: sessionName, Value: "second"})
+		w = httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		var state struct {
+			Channels []struct {
+				ID       int64 `json:"id"`
+				Mentions int   `json:"mentions"`
+			} `json:"channels"`
+			Messages []struct {
+				ID        int64  `json:"id"`
+				Mentioned bool   `json:"mentioned"`
+				Pinned    bool   `json:"pinned"`
+				ReplyTo   *int64 `json:"reply_to"`
+			} `json:"messages"`
+			Pins []struct {
+				ID int64 `json:"id"`
+			} `json:"pins"`
+		}
+		if err = json.Unmarshal(w.Body.Bytes(), &state); err != nil || w.Code != 200 {
+			t.Fatal("PostgreSQL state", w.Code, err)
+		}
+		found := map[string]bool{}
+		for _, c := range state.Channels {
+			found["mentions"] = found["mentions"] || c.ID == 1 && c.Mentions == 1
+		}
+		for _, m := range state.Messages {
+			found["mentioned"] = found["mentioned"] || m.ID == id && m.Mentioned && m.Pinned
+			found["reply"] = found["reply"] || m.ReplyTo != nil && *m.ReplyTo == id
+		}
+		if !found["mentions"] || !found["mentioned"] || !found["reply"] || len(state.Pins) != 1 || state.Pins[0].ID != id {
+			t.Fatalf("PostgreSQL replies, mentions or pins: %s", w.Body)
 		}
 	}
 	_, err = s.transferStore(ctx, storageRequest{Action: "switch", Target: localPrimary}, "a")

@@ -5,6 +5,7 @@ import (
 	"log"
 	"mime"
 	"net/http"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -33,6 +34,12 @@ func (q *request) upload() (any, error) {
 	if utf8.RuneCountInString(body) > 4000 || header.Size < 1 || header.Size > maxFile || len(header.Filename) > 255 {
 		return nil, invalid("Use a non-empty file up to 5 MB, a short filename and a caption up to 4000 characters.")
 	}
+	var replyTo int64
+	if raw := q.r.PostFormValue("replyTo"); raw != "" {
+		if replyTo, err = strconv.ParseInt(raw, 10, 64); err != nil || replyTo < 1 {
+			return nil, invalid("Choose a message to reply to.")
+		}
+	}
 	data, err := io.ReadAll(file)
 	if err != nil {
 		return nil, err
@@ -50,7 +57,7 @@ func (q *request) upload() (any, error) {
 	default:
 		contentType = "application/octet-stream"
 	}
-	return q.post(q.id(), body, &attachment{name: header.Filename, mime: contentType, data: data})
+	return q.post(q.id(), body, &attachment{name: header.Filename, mime: contentType, data: data}, replyTo)
 }
 
 func (q *request) download() (any, error) {

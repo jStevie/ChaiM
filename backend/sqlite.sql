@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS users (
     password BLOB,
     primary_nickname TEXT,
     enforce_identification INTEGER NOT NULL DEFAULT 0 CHECK (enforce_identification IN (0,1)),
+    presence TEXT NOT NULL DEFAULT 'online' CHECK (presence IN ('online','idle','focus','dnd','invisible')),
+    status TEXT NOT NULL DEFAULT '',
     staff INTEGER NOT NULL DEFAULT 0 CHECK (staff IN (0,1)),
     created TEXT NOT NULL DEFAULT (datetime('now','subsec'))
 ) STRICT;
@@ -19,6 +21,14 @@ CREATE TABLE IF NOT EXISTS registered_nicknames (
     user_id INTEGER NOT NULL REFERENCES users ON DELETE CASCADE
 ) STRICT;
 CREATE INDEX IF NOT EXISTS registered_nicknames_user ON registered_nicknames(user_id);
+CREATE TABLE IF NOT EXISTS account_invites (
+    code TEXT PRIMARY KEY,
+    created_by INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+    used_by INTEGER REFERENCES users ON DELETE SET NULL,
+    expires TEXT NOT NULL,
+    created TEXT NOT NULL DEFAULT (datetime('now','subsec'))
+) STRICT;
+CREATE INDEX IF NOT EXISTS account_invites_expiry ON account_invites(expires);
 CREATE TABLE IF NOT EXISTS sessions (
     digest BLOB PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
@@ -49,7 +59,9 @@ CREATE TABLE IF NOT EXISTS communities (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     invite TEXT NOT NULL UNIQUE,
-    commons INTEGER NOT NULL DEFAULT 0 CHECK (commons IN (0,1))
+    commons INTEGER NOT NULL DEFAULT 0 CHECK (commons IN (0,1)),
+    description TEXT NOT NULL DEFAULT '',
+    listed INTEGER NOT NULL DEFAULT 0 CHECK (listed IN (0,1))
 ) STRICT;
 CREATE UNIQUE INDEX IF NOT EXISTS one_commons ON communities(commons) WHERE commons;
 CREATE TABLE IF NOT EXISTS community_members (
@@ -131,9 +143,13 @@ CREATE TABLE IF NOT EXISTS messages (
     recipient_id INTEGER REFERENCES users ON DELETE SET NULL,
     queued_until TEXT,
     created TEXT NOT NULL DEFAULT (datetime('now','subsec')),
-    edited INTEGER NOT NULL DEFAULT 0 CHECK (edited IN (0,1))
+    edited INTEGER NOT NULL DEFAULT 0 CHECK (edited IN (0,1)),
+    reply_to INTEGER,
+    mentions TEXT NOT NULL DEFAULT '',
+    pinned INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0,1))
 ) STRICT;
 CREATE INDEX IF NOT EXISTS channel_history ON messages(channel_id,id DESC);
+CREATE INDEX IF NOT EXISTS pinned_messages ON messages(channel_id) WHERE pinned;
 CREATE INDEX IF NOT EXISTS queued_messages ON messages(recipient_id,queued_until) WHERE queued_until IS NOT NULL;
 CREATE TABLE IF NOT EXISTS attachments (
     message_id INTEGER PRIMARY KEY REFERENCES messages ON DELETE CASCADE,

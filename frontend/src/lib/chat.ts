@@ -1,14 +1,15 @@
 export type Role = "owner" | "moderator" | "member";
 export type Feature =
-  | "guests" | "registration" | "nickChanges" | "extraNicks" | "identification" | "recovery"
+  | "guests" | "registration" | "inviteRegistration" | "nickChanges" | "extraNicks" | "identification" | "recovery"
   | "communities" | "communityBar" | "communityUnread" | "createCommunity" | "joinCommunity"
   | "copyInvite" | "replaceInvite" | "commons" | "autoJoin" | "communityChannels" | "communityRoles" | "ban" | "restoreMember"
   | "standalone" | "joinCreate" | "guestCreate" | "guestModeration" | "registerChannels" | "history" | "listings"
-  | "commands" | "uploads" | "gifs" | "reactions" | "friends" | "requests" | "direct" | "nicknameDMs" | "guestDMs"
+  | "commands" | "uploads" | "gifs" | "reactions" | "replies" | "mentions" | "formatting" | "pins"
+  | "friends" | "requests" | "direct" | "nicknameDMs" | "guestDMs"
   | "offline" | "dmFriends" | "groups" | "groupFriends" | "calls" | "camera" | "screen"
   | "displayNames" | "groupMembers" | "themes" | "alerts" | "emoji" | "search";
 export type Flags = Record<Feature, boolean>;
-export interface EntryOptions extends Pick<Flags, "guests" | "registration" | "recovery"> {
+export interface EntryOptions extends Pick<Flags, "guests" | "registration" | "inviteRegistration" | "recovery"> {
   version: string;
   setup: boolean;
   preset: string;
@@ -19,6 +20,14 @@ export interface Community {
   commons: boolean;
   role: Role;
   invite: string;
+  description: string;
+  listed: boolean;
+}
+export interface Discovery {
+  id: number;
+  name: string;
+  description: string;
+  members: number;
 }
 export interface Friend {
   id: number;
@@ -37,6 +46,8 @@ export interface Person {
   enforce_identification: boolean;
   staff?: boolean;
   guest?: boolean;
+  presence: "online" | "idle" | "focus" | "dnd" | "invisible";
+  status: string;
 }
 export interface Member extends Person {
   online: boolean;
@@ -56,6 +67,7 @@ export interface Channel {
   created_by: number | null;
   role: Role;
   unread: number;
+  mentions: number;
 }
 export interface DirectoryChannel {
   id: number;
@@ -71,6 +83,19 @@ export interface Message {
   filename: string | null;
   mime: string | null;
   reactions: { emoji: keyof typeof reactions; count: number; mine: boolean }[];
+  /** Set when replying; reply_display is null if the original is gone. */
+  reply_to: number | null;
+  reply_display: string | null;
+  reply_body: string | null;
+  mentioned: boolean;
+  pinned: boolean;
+}
+export interface Pin {
+  id: number;
+  display: string;
+  body: string;
+  created: string;
+  filename: string | null;
 }
 export const reactions = { like: "\u{1f44d}", love: "\u2764\ufe0f", laugh: "\u{1f602}", party: "\u{1f389}" };
 export interface Snapshot {
@@ -80,6 +105,7 @@ export interface Snapshot {
   sections: string[];
   flags: Flags;
   communities: Community[];
+  discoveries: Discovery[];
   friends: Friend[];
   bans: { community_id: number; id: number; name: string }[];
   me: Person;
@@ -88,10 +114,21 @@ export interface Snapshot {
   active: number;
   members: Member[];
   messages: Message[];
+  pins: Pin[];
 }
 
 export function channelTitle(channel: Channel) {
   return channel.direct || channel.private_group ? channel.name : `#${channel.name}`;
+}
+
+/** Scrolls to a loaded message and briefly highlights it. */
+export function showMessage(id: number) {
+  const element = document.getElementById(`message-${id}`);
+  if (!element) return false;
+  element.scrollIntoView({ block: "center" });
+  element.classList.add("flash");
+  setTimeout(() => element.classList.remove("flash"), 1600);
+  return true;
 }
 
 export function canMessage(state: Snapshot, person: Person) {

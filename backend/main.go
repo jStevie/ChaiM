@@ -165,6 +165,9 @@ func (s *server) connect(ctx context.Context, testMode bool) {
 		if s.control.Primary == "" || s.control.Primary == localPrimary {
 			log.Fatal(err)
 		}
+		if errors.Is(err, errUpgrade) {
+			log.Fatal(errUpgrade.message)
+		}
 		if !errors.Is(err, reconnecting) && !postgresUnavailable(err) {
 			log.Fatalf("Check the selected PostgreSQL profile, role and installation identity (%T)", err)
 		}
@@ -186,6 +189,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/settings", s.handle(true, (*request).settings))
 	mux.HandleFunc("POST /api/settings", s.handle(true, (*request).saveSettings))
 	mux.HandleFunc("POST /api/grants", s.handle(true, (*request).grants))
+	mux.HandleFunc("POST /api/account-invites", s.handle(true, (*request).accountInvite))
 	mux.HandleFunc("POST /api/storage", s.handle(true, (*request).storageAction))
 	mux.HandleFunc("POST /api/guest", s.handle(false, (*request).guest))
 	mux.HandleFunc("POST /api/register", s.handle(false, (*request).register))
@@ -208,10 +212,13 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/private", s.handle(true, (*request).openPrivate))
 	mux.HandleFunc("POST /api/communities", s.handle(true, (*request).newCommunity))
 	mux.HandleFunc("POST /api/communities/join", s.handle(true, (*request).joinCommunity))
+	mux.HandleFunc("POST /api/communities/{id}/join", s.handle(true, (*request).joinDiscoveredCommunity))
+	mux.HandleFunc("PATCH /api/communities/{id}", s.handle(true, (*request).editCommunity))
 	mux.HandleFunc("POST /api/communities/{id}/invite", s.handle(true, (*request).replaceInvite))
 	mux.HandleFunc("POST /api/communities/{id}/channels", s.handle(true, (*request).communityChannel))
 	mux.HandleFunc("POST /api/communities/{id}/role", s.handle(true, (*request).communityRole))
 	mux.HandleFunc("POST /api/friends", s.handle(true, (*request).friend))
+	mux.HandleFunc("POST /api/notes", s.handle(true, (*request).notes))
 	mux.HandleFunc("POST /api/groups", s.handle(true, (*request).group))
 	mux.HandleFunc("POST /api/channels/{id}/messages", s.handle(true, (*request).send))
 	mux.HandleFunc("POST /api/channels/{id}/read", s.handle(true, (*request).read))
@@ -219,6 +226,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("PATCH /api/messages/{id}", s.handle(true, (*request).edit))
 	mux.HandleFunc("DELETE /api/messages/{id}", s.handle(true, (*request).remove))
 	mux.HandleFunc("POST /api/messages/{id}/react", s.handle(true, (*request).react))
+	mux.HandleFunc("POST /api/messages/{id}/pin", s.handle(true, (*request).pin))
 	mux.HandleFunc("GET /api/files/{id}", s.handle(true, (*request).download))
 	mux.Handle("GET /", http.FileServer(http.Dir("/web")))
 	protected := http.NewCrossOriginProtection().Handler(mux)
@@ -236,7 +244,7 @@ func (s *server) handle(auth bool, fn func(*request) (any, error)) http.HandlerF
 		// Hold a consistent authority, policy and store through the request.
 		// A WebSocket releases this after subscribing, then rechecks on each event.
 		if r.Method == "GET" || r.Pattern == "POST /api/channels/{id}/messages" || r.Pattern == "POST /api/channels/{id}/read" ||
-			r.Pattern == "POST /api/messages/{id}/react" || r.Method == "PATCH" || r.Method == "DELETE" {
+			r.Pattern == "POST /api/messages/{id}/react" || r.Pattern == "POST /api/messages/{id}/pin" || r.Method == "PATCH" || r.Method == "DELETE" {
 			s.gate.RLock()
 			q.unlock = sync.OnceFunc(s.gate.RUnlock)
 		} else {

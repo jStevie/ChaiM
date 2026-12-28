@@ -73,8 +73,41 @@ func openPostgres(ctx context.Context, name string) (*store, error) {
 		}
 		return nil, errSyncRole
 	}
+	if err = db.QueryRowContext(ctx, `SELECT count(*)=3 FROM information_schema.columns
+		WHERE table_schema='public' AND table_name='messages' AND column_name IN ('reply_to','mentions','pinned')`).Scan(&ok); err != nil || !ok {
+		db.Close()
+		if postgresUnavailable(err) {
+			return nil, reconnecting
+		}
+		return nil, errUpgrade
+	}
+	if err = db.QueryRowContext(ctx, `SELECT count(*)=2 FROM information_schema.columns
+		WHERE table_schema='public' AND table_name='users' AND column_name IN ('presence','status')`).Scan(&ok); err != nil || !ok {
+		db.Close()
+		if postgresUnavailable(err) {
+			return nil, reconnecting
+		}
+		return nil, errUpgrade
+	}
+	if err = db.QueryRowContext(ctx, `SELECT count(*)=2 FROM information_schema.columns
+		WHERE table_schema='public' AND table_name='communities' AND column_name IN ('description','listed')`).Scan(&ok); err != nil || !ok {
+		db.Close()
+		if postgresUnavailable(err) {
+			return nil, reconnecting
+		}
+		return nil, errUpgrade
+	}
+	if err = db.QueryRowContext(ctx, `SELECT to_regclass('public.account_invites') IS NOT NULL`).Scan(&ok); err != nil || !ok {
+		db.Close()
+		if postgresUnavailable(err) {
+			return nil, reconnecting
+		}
+		return nil, errUpgrade
+	}
 	return db, nil
 }
+
+var errUpgrade = problem{400, "An administrator must apply backend/upgrade.sql to this PostgreSQL database."}
 
 // Shared statements use numbered parameters (including repeated and out-of-order
 // ones). Translate only these fixed expressions, never values supplied by users.

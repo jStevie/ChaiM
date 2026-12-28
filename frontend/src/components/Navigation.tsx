@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Hash, MessagesSquare, Plus, Settings, SlidersHorizontal, X } from "lucide-react";
 import { api, channelTitle, errorMessage, type Channel, type Snapshot } from "../lib/chat";
-import { ActionForm, Avatar, Mark, Modal } from "./Common";
+import { ActionForm, Avatar, ContextMenu, Mark, Modal } from "./Common";
 import { CommunityBar, CommunityEntry, CommunityHeading } from "./Communities";
 import { Friends } from "./Friends";
 import { GlobalSettings } from "./GlobalSettings";
@@ -9,13 +9,15 @@ import { Preferences } from "./Preferences";
 
 export type Navigate = (channel: number) => void;
 
-export function ChannelSidebar({ state, select, close, children, refresh }: {
+export function ChannelSidebar({ state, select, close, children, refresh, home, openHome }: {
   state: Snapshot; select: Navigate; close: () => void; children: React.ReactNode; refresh: () => Promise<void>;
+  home: boolean; openHome: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [directory, setDirectory] = useState(false);
   const [channelSettings, setChannelSettings] = useState<number>();
   const [error, setError] = useState("");
+  const [channelMenu, setChannelMenu] = useState<{ channel: Channel; x: number; y: number }>();
   const { flags, me } = state;
   const current = state.channels.find(c => c.id === state.active);
   const standalone = (c: Channel) => !c.community_id && !c.direct && !c.private_group;
@@ -28,10 +30,14 @@ export function ChannelSidebar({ state, select, close, children, refresh }: {
     try { await run(); } catch (cause) { setError(errorMessage(cause)); }
   }
   function item(c: Channel) {
-    return <div key={c.id} className="channel-row">
+    return <div key={c.id} className="channel-row" onContextMenu={event => {
+      event.preventDefault();
+      setChannelMenu({ channel: c, x: event.clientX, y: event.clientY });
+    }}>
       <button className="channel" aria-current={state.active === c.id} onClick={() => select(c.id)}>
         {c.direct || c.private_group ? <MessagesSquare /> : <Hash />}<span>{channelTitle(c)}</span>
         {c.unread > 0 && (!c.community_id || flags.communityUnread) && <b>{c.unread}</b>}
+        {flags.mentions && c.mentions > 0 && <b className="mention-count" aria-label={`${c.mentions} unread mentions`}>@{c.mentions}</b>}
       </button>
       {standalone(c) && <button className="icon part" aria-label={`Part ${c.name}`} title={`Part ${c.name}`} onClick={() => action(async () => {
         await api("part", { channel: c.id });
@@ -46,7 +52,7 @@ export function ChannelSidebar({ state, select, close, children, refresh }: {
     select(id);
   }
   return <>
-    {showCommunities && flags.communityBar && <CommunityBar state={state} select={select} />}
+    <CommunityBar state={state} select={select} home={home} openHome={openHome} refresh={refresh} />
     <aside className="sidebar">
     <div className="bar"><Mark /><h2>ChaiM</h2>
       <button className="icon mobile" aria-label="Close navigation" onClick={close}><X /></button></div>
@@ -78,6 +84,16 @@ export function ChannelSidebar({ state, select, close, children, refresh }: {
           <label>Channel name<input name="name" placeholder="#general" required maxLength={41} /></label>
         </ActionForm>
       </Modal>}
+      {channelMenu && <ContextMenu x={channelMenu.x} y={channelMenu.y} close={() => setChannelMenu(undefined)} actions={[
+        { label: `Open ${channelTitle(channelMenu.channel)}`, run: () => select(channelMenu.channel.id) },
+        { label: "Copy channel name", run: () => { void navigator.clipboard.writeText(channelMenu.channel.name); } },
+        { label: "Part channel", disabled: !standalone(channelMenu.channel), run: () => {
+          void action(async () => {
+            await api("part", { channel: channelMenu.channel.id });
+            await refresh();
+          });
+        } },
+      ]} />}
       {current && standalone(current) && <div className="channel-controls">
         {current.role === "owner" && flags.registerChannels && !current.registered && me.identified && <button className="link" onClick={() => action(async () => {
           await api(`channels/${current.id}/register`, {});
@@ -114,6 +130,8 @@ export function ChannelSidebar({ state, select, close, children, refresh }: {
 export function MyProfile({ state, live, refresh }: { state: Snapshot; live: boolean; refresh: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [global, setGlobal] = useState(false);
+  const [settingsTab, setSettingsTab] = useState("User");
+  const [notice, setNotice] = useState("");
   const { me, flags } = state;
   return <>
     {state.sections.length > 0 && <>
@@ -122,13 +140,19 @@ export function MyProfile({ state, live, refresh }: { state: Snapshot; live: boo
     </>}
     <footer className="profile">
     <Avatar name={me.display} id={me.id} />
-    <div><strong>{flags.displayNames ? me.display : me.username}</strong><small role="status">{live ? "Connected" : "Reconnecting..."}</small></div>
+    <div><strong>{flags.displayNames ? me.display : me.username}</strong>
+      <small role="status">{live ? me.status || `Connected · ${me.presence}` : "Reconnecting..."}</small></div>
     <button className="icon" aria-label="My settings" onClick={() => setOpen(true)}><Settings /></button>
-    {open && <Modal title="Nickname and account" close={() => setOpen(false)}>
+    {open && <Modal title="My settings" close={() => setOpen(false)}>
       <p>{me.identified ? `Identified as ${me.primary_nickname ?? me.username}` : "Unidentified guest"}</p>
       {state.admin && <p>ChaiM Admin</p>}
       {!state.admin && state.sections.length > 0 && <p>Section Manager: {state.sections.join(", ")}</p>}
       {me.staff && <p>ChaiM Staff</p>}
+      <nav className="settings-tabs" aria-label="Personal settings">
+        {["User", "Client", "Bots", "Feedback", "Advanced"].map(tab =>
+          <button key={tab} aria-current={settingsTab === tab} onClick={() => setSettingsTab(tab)}>{tab}</button>)}
+      </nav>
+      {settingsTab === "User" && <>
       {me.identified && <ActionForm label="Save profile" submit={async fields => {
         await api("profile", { ...Object.fromEntries(fields),
           enforceIdentification: flags.identification ? fields.has("enforceIdentification") : undefined });
@@ -137,6 +161,11 @@ export function MyProfile({ state, live, refresh }: { state: Snapshot; live: boo
       }}>
         <label>Display name<input name="display" defaultValue={me.display} required maxLength={32} /></label>
         <label>About me<textarea name="bio" defaultValue={me.bio} maxLength={160} /></label>
+        <label>Presence<select name="presence" defaultValue={me.presence}>
+          <option value="online">Online</option><option value="idle">Idle</option><option value="focus">Focus</option>
+          <option value="dnd">Do not disturb</option><option value="invisible">Invisible</option>
+        </select></label>
+        <label>Custom status<input name="status" defaultValue={me.status} maxLength={80} /></label>
         {flags.extraNicks && <label>Primary nickname<input name="primaryNickname" defaultValue={me.primary_nickname ?? me.username}
           required maxLength={24} pattern="[a-zA-Z0-9_]+" /></label>}
         {flags.identification && <label className="choice"><input type="checkbox" name="enforceIdentification"
@@ -170,11 +199,41 @@ export function MyProfile({ state, live, refresh }: { state: Snapshot; live: boo
         <label>Registered nickname<input name="nickname" required maxLength={24} /></label>
         <label>Password<input name="password" type="password" required autoComplete="current-password" /></label>
       </ActionForm>}
-      {(flags.themes || flags.alerts) && <Preferences user={state.identity} flags={flags} />}
       <ActionForm label="Leave ChaiM" submit={async () => {
         await api("logout", {});
         await refresh();
       }} />
+      </>}
+      {settingsTab === "Client" && <>
+        <h2>Appearance and notifications</h2>
+        <Preferences user={state.identity} flags={flags} />
+      </>}
+      {settingsTab === "Bots" && <section className="stack">
+        <h2>My Bots</h2>
+        <p>Bot accounts, tokens and management are not implemented yet. This area is tracked in the full parity plan and is intentionally not presented as working.</p>
+      </section>}
+      {settingsTab === "Feedback" && <section className="stack">
+        <h2>Feedback</h2>
+        <p>Describe what happened, what you expected and the browser or device you used. Do not include passwords or private database settings.</p>
+        <a className="button primary" target="_blank" rel="noopener noreferrer"
+          href="https://github.com/jStevie/chaim/issues/new/choose">Open the ChaiM issue tracker</a>
+      </section>}
+      {settingsTab === "Advanced" && <section className="stack">
+        <h2>Advanced</h2>
+        {notice && <p role="status">{notice}</p>}
+        <button onClick={async () => {
+          await navigator.clipboard.writeText(String(me.id));
+          setNotice("Account ID copied.");
+        }}>Copy account ID</button>
+        <button onClick={() => {
+          localStorage.removeItem(`compact:${state.identity}`);
+          localStorage.removeItem(`theme:${state.identity}`);
+          localStorage.removeItem(`alerts:${state.identity}`);
+          delete document.documentElement.dataset.compact;
+          setNotice("Local client preferences reset. Reload to apply the reset.");
+        }}>Reset local client preferences</button>
+        <a className="button" target="_blank" rel="noopener noreferrer" href="https://github.com/jStevie/chaim">View ChaiM source</a>
+      </section>}
     </Modal>}
   </footer></>;
 }

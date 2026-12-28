@@ -1,8 +1,11 @@
 package main
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -10,33 +13,72 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-func (q *request) message() (string, error) {
-	var input struct{ Body string }
+func (q *request) message() (string, int64, error) {
+	var input struct {
+		Body    string
+		ReplyTo int64
+	}
 	if err := q.decode(&input); err != nil {
-		return "", err
+		return "", 0, err
 	}
 	body := strings.TrimSpace(input.Body)
 	if strings.HasPrefix(body, "/") {
-		return "", invalid("Commands cannot be posted as chat messages.")
+		return "", 0, invalid("Commands cannot be posted as chat messages.")
 	}
 	if body == "" || utf8.RuneCountInString(body) > 4000 {
-		return "", invalid("Send a message of 1-4000 characters.")
+		return "", 0, invalid("Send a message of 1-4000 characters.")
 	}
-	return body, nil
+	return body, input.ReplyTo, nil
 }
 
 func (q *request) send() (any, error) {
 	if strings.HasPrefix(q.r.Header.Get("Content-Type"), "multipart/form-data") {
 		return q.upload()
 	}
-	body, err := q.message()
+	body, replyTo, err := q.message()
 	if err != nil {
 		return nil, err
 	}
-	return q.post(q.id(), body, nil)
+	return q.post(q.id(), body, nil, replyTo)
 }
 
-func (q *request) post(channel int64, body string, file *attachment) (int64, error) {
+var mentionPattern = regexp.MustCompile(`(?:^|[^\w@])@([A-Za-z0-9_]{1,24})`)
+
+// Mentions are stored as ",3,7," so a person's mentions match ",<id>,".
+// Only people who can open the conversation are recorded.
+func (q *request) mentions(tx *transaction, channel int64, body string) (string, error) {
+	if !q.flags["mentions"] {
+		return "", nil
+	}
+	seen := map[string]bool{}
+	ids := []string{}
+	for _, match := range mentionPattern.FindAllStringSubmatch(body, -1) {
+		name := strings.ToLower(match[1])
+		if seen[name] || len(seen) == 20 {
+			continue
+		}
+		seen[name] = true
+		var id int64
+		err := tx.QueryRowContext(q, `SELECT a.user_id FROM access a JOIN users u ON u.id=a.user_id
+			WHERE a.channel_id=?1 AND u.username=?2`, channel, name).Scan(&id)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		ids = append(ids, strconv.FormatInt(id, 10))
+	}
+	if len(ids) == 0 {
+		return "", nil
+	}
+	return "," + strings.Join(ids, ",") + ",", nil
+}
+
+func (q *request) post(channel int64, body string, file *attachment, replyTo int64) (int64, error) {
+	if replyTo != 0 && !q.flags["replies"] {
+		return 0, invalid("Replies are turned off.")
+	}
 	recipient, expiry, err := q.directRecipient(channel)
 	if err != nil {
 		return 0, err
@@ -46,12 +88,26 @@ func (q *request) post(channel int64, body string, file *attachment) (int64, err
 		return 0, err
 	}
 	defer tx.Rollback()
+	if replyTo != 0 {
+		var found bool
+		if err = tx.QueryRowContext(q, `SELECT EXISTS(SELECT 1 FROM messages WHERE id=?1 AND channel_id=?2
+			AND (queued_until IS NULL OR queued_until>datetime('now','subsec')))`, replyTo, channel).Scan(&found); err != nil {
+			return 0, err
+		}
+		if !found {
+			return 0, invalid("The message you replied to is no longer available.")
+		}
+	}
+	mentioned, err := q.mentions(tx, channel, body)
+	if err != nil {
+		return 0, err
+	}
 	var id int64
-	err = tx.QueryRowContext(q, `INSERT INTO messages(channel_id,user_id,author_nick,body,recipient_id,queued_until)
-		SELECT a.channel_id,a.user_id,u.username,?1,nullif(?4,0),datetime('now',nullif(?5,''),'subsec')
+	err = tx.QueryRowContext(q, `INSERT INTO messages(channel_id,user_id,author_nick,body,recipient_id,queued_until,reply_to,mentions)
+		SELECT a.channel_id,a.user_id,u.username,?1,nullif(?4,0),datetime('now',nullif(?5,''),'subsec'),nullif(?6,0),?7
 		FROM access a JOIN users u ON u.id=a.user_id
 		WHERE a.user_id=?2 AND a.channel_id=?3 AND a.can_send RETURNING id`,
-		body, q.user, channel, recipient, expiry).Scan(&id)
+		body, q.user, channel, recipient, expiry, replyTo, mentioned).Scan(&id)
 	if err != nil {
 		return 0, err
 	}
@@ -143,15 +199,51 @@ func (q *request) react() (any, error) {
 }
 
 func (q *request) edit() (any, error) {
-	body, err := q.message()
+	body, _, err := q.message()
 	if err != nil {
 		return nil, err
 	}
+	tx, err := q.db.BeginTx(q, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
 	var channel int64
-	err = q.db.QueryRowContext(q, `UPDATE messages SET body=?1,edited=true WHERE user_id=?2 AND id=?3
+	err = tx.QueryRowContext(q, `SELECT m.channel_id FROM messages m JOIN access a ON a.channel_id=m.channel_id
+		WHERE m.user_id=?1 AND m.id=?2 AND a.user_id=?1 AND a.can_send
+		AND (m.queued_until IS NULL OR m.queued_until>datetime('now','subsec'))`, q.user, q.id()).Scan(&channel)
+	if err != nil {
+		return nil, err
+	}
+	mentioned, err := q.mentions(tx, channel, body)
+	if err != nil {
+		return nil, err
+	}
+	if _, err = tx.ExecContext(q, `UPDATE messages SET body=?1,edited=true,mentions=?2 WHERE id=?3`,
+		body, mentioned, q.id()); err != nil {
+		return nil, err
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, err
+	}
+	q.notifyChannel(channel, 0)
+	return true, nil
+}
+
+// Owners and moderators pin in channels; anyone who can send pins in a
+// direct message or private group, as in Stoat.
+func (q *request) pin() (any, error) {
+	var input struct{ Pinned bool }
+	if err := q.decode(&input); err != nil {
+		return nil, err
+	}
+	var channel int64
+	err := q.db.QueryRowContext(q, `UPDATE messages SET pinned=?1 WHERE id=?2
 		AND (queued_until IS NULL OR queued_until>datetime('now','subsec'))
-		AND EXISTS(SELECT 1 FROM access a WHERE a.channel_id=messages.channel_id AND a.user_id=?2 AND a.can_send)
-		RETURNING channel_id`, body, q.user, q.id()).Scan(&channel)
+		AND EXISTS(SELECT 1 FROM access a JOIN channels c ON c.id=a.channel_id
+			WHERE a.channel_id=messages.channel_id AND a.user_id=?3 AND a.can_send
+			AND (a.role IN ('moderator','owner') OR c.direct_key IS NOT NULL OR c.private_group))
+		RETURNING channel_id`, input.Pinned, q.id(), q.user).Scan(&channel)
 	if err != nil {
 		return nil, err
 	}

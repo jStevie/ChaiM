@@ -20,8 +20,11 @@ ChaiM must keep Stoat's features and much of its look and feel. The
 - The origin-branch audit requires invite-only registration, CAPTCHA, PWA
   behavior, web/mobile push, online GIFs, link/media proxying, whitelabel
   assets, separate avatar/background/icon/banner/emoji assets, external/object
-  storage and encrypted media options to be considered. Do not silently
-  classify these as out of scope.
+  storage and encrypted media options to be considered. It also includes Home,
+  Saved Notes, server folders, sessions/account switching, notification
+  levels, timed mutes, read actions, client/voice/language preferences, reports,
+  audit workflows, slow mode, timeouts, rich embeds/viewers and richer profile,
+  role and context-menu actions. Do not silently classify these as out of scope.
 - Never remove, hide, switch off by default or weaken a Present or Partial
   feature without the user's explicit sign-off naming that feature.
 - "Removed" or "missing" means compared with the Stoat baseline unless the

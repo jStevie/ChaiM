@@ -61,6 +61,8 @@ export function Account({ options, ready }: { options: EntryOptions; ready: () =
           {mode !== "guest" && <label>Password<input name="password" type="password"
             minLength={10} maxLength={72} placeholder="At least 10 characters"
             autoComplete={mode === "register" ? "new-password" : "current-password"} required /></label>}
+          {mode === "register" && options.inviteRegistration &&
+            <label>Account invitation<input name="invite" required placeholder="Invitation code" /></label>}
         </ActionForm>
         <div className="entry-options">
           {options.guests && mode !== "guest" && <button className="link" onClick={() => setMode("guest")}>Continue as a guest</button>}

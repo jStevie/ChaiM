@@ -24,6 +24,7 @@ var username = regexp.MustCompile(`^[a-z0-9_]{1,24}$`)
 type credentials struct {
 	Username string `json:"nickname"`
 	Password string `json:"password"`
+	Invite   string `json:"invite"`
 }
 
 func (q *request) limitAuth() error {
@@ -214,6 +215,16 @@ func (q *request) register() (any, error) {
 	if err = q.createAccount(tx, c.Username, hash, rand.Text()); err != nil {
 		return nil, err
 	}
+	if q.flags["inviteRegistration"] {
+		result, consume := tx.ExecContext(q, `UPDATE account_invites SET used_by=?1
+			WHERE code=?2 AND used_by IS NULL AND expires>datetime('now','subsec')`, q.user, strings.TrimSpace(c.Invite))
+		if consume != nil {
+			return nil, consume
+		}
+		if err = requireChange(result, nil); err != nil {
+			return nil, invalid("Enter a valid, unused account invitation.")
+		}
+	}
 	token := rand.Text()
 	if _, err = tx.ExecContext(q, `INSERT INTO sessions(digest,user_id,guest,expires)
 		VALUES(?1,?2,false,datetime('now','+7 days','subsec'))`, digest(token), q.user); err != nil {
@@ -224,6 +235,15 @@ func (q *request) register() (any, error) {
 	}
 	q.cookie(token, 7*24*60*60)
 	return true, nil
+}
+
+func (q *request) accountInvite() (any, error) {
+	if !q.may(accounts) {
+		return nil, forbidden
+	}
+	_, err := q.db.ExecContext(q, `INSERT INTO account_invites(code,created_by,expires)
+		VALUES(?1,?2,datetime('now','+7 days','subsec'))`, rand.Text(), q.user)
+	return true, err
 }
 
 func (q *request) createAccount(tx *transaction, nick string, hash []byte, key string) error {
@@ -600,8 +620,8 @@ func (q *request) logout() (any, error) {
 
 func (q *request) profile() (any, error) {
 	var input struct {
-		Display, Bio, PrimaryNickname string
-		EnforceIdentification         *bool
+		Display, Bio, PrimaryNickname, Presence, Status string
+		EnforceIdentification                           *bool
 	}
 	if err := q.decode(&input); err != nil {
 		return nil, err
@@ -611,8 +631,18 @@ func (q *request) profile() (any, error) {
 		return nil, forbidden
 	}
 	input.Display = strings.TrimSpace(input.Display)
-	if input.Display == "" || utf8.RuneCountInString(input.Display) > 32 || utf8.RuneCountInString(input.Bio) > 160 {
-		return nil, invalid("Enter a display name (1-32 characters) and a bio up to 160 characters.")
+	input.Status = strings.TrimSpace(input.Status)
+	if input.Presence == "" {
+		input.Presence = "online"
+	}
+	if input.Display == "" || utf8.RuneCountInString(input.Display) > 32 ||
+		utf8.RuneCountInString(input.Bio) > 160 || utf8.RuneCountInString(input.Status) > 80 {
+		return nil, invalid("Enter a display name (1-32 characters), a bio up to 160 characters and a status up to 80 characters.")
+	}
+	switch input.Presence {
+	case "online", "idle", "focus", "dnd", "invisible":
+	default:
+		return nil, invalid("Choose a valid presence.")
 	}
 	if input.PrimaryNickname != "" {
 		nick, err := validateNick(input.PrimaryNickname)
@@ -629,9 +659,10 @@ func (q *request) profile() (any, error) {
 		input.PrimaryNickname = nick
 	}
 	_, err := q.db.ExecContext(q, `UPDATE users SET display=?1,bio=?2,
-		primary_nickname=coalesce(nullif(?3,''),primary_nickname),enforce_identification=coalesce(?4,enforce_identification)
-		WHERE id=?5 AND password IS NOT NULL`,
-		input.Display, input.Bio, input.PrimaryNickname, input.EnforceIdentification, q.user)
+		primary_nickname=coalesce(nullif(?3,''),primary_nickname),enforce_identification=coalesce(?4,enforce_identification),
+		presence=?5,status=?6 WHERE id=?7 AND password IS NOT NULL`,
+		input.Display, input.Bio, input.PrimaryNickname, input.EnforceIdentification,
+		input.Presence, input.Status, q.user)
 	if err == nil {
 		q.notifyPeers()
 	}

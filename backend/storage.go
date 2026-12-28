@@ -45,6 +45,56 @@ func openStore(path string) (*sql.DB, error) {
 			return nil, err
 		}
 	}
+	// Stores created before replies, mentions and pins gain those columns.
+	var unpinned bool
+	if err := db.QueryRow(`SELECT EXISTS(SELECT 1 FROM pragma_table_info('messages'))
+		AND NOT EXISTS(SELECT 1 FROM pragma_table_info('messages') WHERE name='pinned')`).Scan(&unpinned); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if unpinned {
+		if _, err := db.Exec(`BEGIN;
+			ALTER TABLE messages ADD COLUMN reply_to INTEGER;
+			ALTER TABLE messages ADD COLUMN mentions TEXT NOT NULL DEFAULT '';
+			ALTER TABLE messages ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0,1));
+			COMMIT;`); err != nil {
+			db.Close()
+			return nil, err
+		}
+	}
+	// Stores created before profile presence and custom status gain both fields.
+	var unstatused bool
+	if err := db.QueryRow(`SELECT EXISTS(SELECT 1 FROM pragma_table_info('users'))
+		AND NOT EXISTS(SELECT 1 FROM pragma_table_info('users') WHERE name='presence')`).Scan(&unstatused); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if unstatused {
+		if _, err := db.Exec(`BEGIN;
+			ALTER TABLE users ADD COLUMN presence TEXT NOT NULL DEFAULT 'online'
+				CHECK (presence IN ('online','idle','focus','dnd','invisible'));
+			ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT '';
+			COMMIT;`); err != nil {
+			db.Close()
+			return nil, err
+		}
+	}
+	// Existing Communities gain self-hosted discovery fields.
+	var undiscoverable bool
+	if err := db.QueryRow(`SELECT EXISTS(SELECT 1 FROM pragma_table_info('communities'))
+		AND NOT EXISTS(SELECT 1 FROM pragma_table_info('communities') WHERE name='listed')`).Scan(&undiscoverable); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if undiscoverable {
+		if _, err := db.Exec(`BEGIN;
+			ALTER TABLE communities ADD COLUMN description TEXT NOT NULL DEFAULT '';
+			ALTER TABLE communities ADD COLUMN listed INTEGER NOT NULL DEFAULT 0 CHECK (listed IN (0,1));
+			COMMIT;`); err != nil {
+			db.Close()
+			return nil, err
+		}
+	}
 	if _, err := db.Exec(sqliteSchema); err != nil {
 		db.Close()
 		return nil, err
@@ -138,7 +188,7 @@ func scanValues(rows *sql.Rows, columns []string) ([]any, error) {
 			values[i] = t.UTC().Format("2006-01-02 15:04:05.000000")
 		}
 		switch name {
-		case "identified", "enforce_identification", "guest", "staff", "direct", "registered", "keep_history", "listed", "edited", "private_group", "commons", "accepted", "outgoing", "can_send":
+		case "identified", "enforce_identification", "guest", "staff", "direct", "registered", "keep_history", "listed", "edited", "private_group", "commons", "accepted", "outgoing", "can_send", "pinned", "mentioned":
 			if _, ok := values[i].(bool); ok {
 				continue
 			}

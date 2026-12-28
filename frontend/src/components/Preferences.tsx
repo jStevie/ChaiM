@@ -3,6 +3,7 @@ import { errorMessage, type Flags } from "../lib/chat";
 
 export function Preferences({ user, flags }: { user: string; flags: Flags }) {
   const [alerts, setAlerts] = useState(localStorage.getItem(`alerts:${user}`) === "yes");
+  const [compact, setCompact] = useState(localStorage.getItem(`compact:${user}`) === "yes");
   const [error, setError] = useState("");
   async function notifications(checked: boolean) {
     setError("");
@@ -30,6 +31,12 @@ export function Preferences({ user, flags }: { user: string; flags: Flags }) {
     </label>}
     {flags.alerts && <label className="choice"><input type="checkbox" checked={alerts} onChange={e => notifications(e.target.checked)} />
       Desktop alerts while ChaiM is open</label>}
+    <label className="choice"><input type="checkbox" checked={compact} onChange={e => {
+      const next = e.target.checked;
+      localStorage.setItem(`compact:${user}`, next ? "yes" : "no");
+      document.documentElement.dataset.compact = next ? "yes" : "no";
+      setCompact(next);
+    }} /> Compact message spacing</label>
     {error && <p className="error" role="alert">{error}</p>}
   </div>;
 }

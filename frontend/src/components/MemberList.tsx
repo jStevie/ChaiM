@@ -18,6 +18,7 @@ export function MemberList({ state, close, refresh, select }: {
   function item(member: Member) {
     return <button key={member.id} onClick={() => setSelected(member.id)}>
       <Avatar name={title(member)} id={member.id} /><span>{title(member)}</span>
+      {member.status && <small>{member.status}</small>}
       {member.role === "owner" && <strong aria-label={`${scope} Owner`}>Owner</strong>}
       {member.role === "moderator" && <Shield aria-label={`${scope} Moderator`} />}
     </button>;
@@ -42,6 +43,7 @@ export function MemberList({ state, close, refresh, select }: {
         : "Unidentified"}</p>
       {person.display !== person.username && <p>Display name: {person.display}</p>}
       <p>{person.role === "member" ? "Member" : `${scope} ${person.role === "owner" ? "Owner" : "Moderator"}`} {person.online ? "· online" : "· away"}</p>
+      {person.status && <p className="member-status">{person.status}</p>}
       {person.bio && <p>{person.bio}</p>}
       {canMessage(state, person) && <ActionForm label="Private message" submit={async () => {
         const channel = await api<number>("private", person.identified && me.identified

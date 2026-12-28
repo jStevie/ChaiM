@@ -6,7 +6,8 @@ channels, or both. Built with React, Next.js, TypeScript and Go.
 **[Open ChaiM locally](http://127.0.0.1:3210)** |
 [Testing instructions](TESTING_INSTRUCTIONS.md) |
 [Project map](PROJECT_MAP.md) |
-[Numbered screen map](COMPONENT_MAP.md)
+[Numbered screen map](COMPONENT_MAP.md) |
+[Feature baseline](FEATURE_BASELINE.md)
 
 ## What ChaiM is
 
@@ -39,8 +40,16 @@ account. The previous `main` branch history is preserved on the `origin` branch.
   history retention, staff listings and slash commands.
 - Friends and requests, direct messages, offline delivery, private groups
   and separate friends-only rules for messages and invitations.
+- Replies, `@nickname` mention highlights and counts, text formatting and
+  links, and pinned messages.
+- Home with Saved Notes, persistent presence/custom status and personal
+  settings destinations. A PWA shell and self-hosted Community discovery are
+  also available.
 - File and GIF uploads, reactions, calls, camera, screen sharing, names,
   member grouping, themes, desktop alerts, emoji and loaded-message search.
+
+Stoat features that ChaiM must keep, and those still missing, are listed in the
+[feature baseline](FEATURE_BASELINE.md).
 
 ChaiM Admins can delegate individual sections to registered accounts. Staff,
 Community and channel roles do not automatically grant Global Settings access.
@@ -106,6 +115,10 @@ is not connected to the new ChaiM database.
 
 See the [setup and recovery guide](TESTING_INSTRUCTIONS.md) before connecting
 any database. Never apply the initial schema to an active or historical store.
+A PostgreSQL database prepared for an earlier ChaiM version needs an
+administrator to apply [upgrade.sql](backend/upgrade.sql) once. Until then
+ChaiM refuses to use it as the primary, and export to it keeps retrying with
+that instruction shown in Storage. Local SQLite upgrades itself.
 The isolated tests use local PostgreSQL, not a hosted provider.
 
 ## Project structure
@@ -124,6 +137,8 @@ ChaiM
 ## Known limits
 
 This is a local development version, not a production-ready public service.
+Several Stoat features are still missing, including profile pictures, custom
+status, blocking and kicking; see the [feature baseline](FEATURE_BASELINE.md).
 Online GIF search, custom emoji, full-history search, robust abuse prevention,
 public HTTPS hosting, off-host disaster recovery, formal security review and
 remote-network call verification still need work. Open guest access should not be exposed to

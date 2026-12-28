@@ -1,20 +1,57 @@
 import { useState } from "react";
-import { Plus, Settings } from "lucide-react";
+import { Home, Plus, Settings } from "lucide-react";
 import { api, type Community, type Snapshot } from "../lib/chat";
-import { ActionForm, Modal } from "./Common";
+import { ActionForm, Avatar, Modal } from "./Common";
 import type { Navigate } from "./Navigation";
 
-export function CommunityBar({ state, select }: { state: Snapshot; select: Navigate }) {
+const presenceNames = { online: "Online", idle: "Idle", focus: "Focus", dnd: "Do not disturb", invisible: "Invisible" };
+
+export function CommunityBar({ state, select, home, openHome, refresh }: {
+  state: Snapshot; select: Navigate; home: boolean; openHome: () => void; refresh: () => Promise<void>;
+}) {
+  const [profile, setProfile] = useState(false);
+  const [presence, setPresence] = useState(state.me.presence);
+  const [status, setStatus] = useState(state.me.status);
+  const [saved, setSaved] = useState(false);
   return <nav className="community-rail" aria-label="Communities">
-    {state.communities.map(community => {
+    <button className="rail-home" aria-current={home} aria-label="Home" title="Home" onClick={openHome}><Home /></button>
+    <button className={`rail-profile presence-${state.me.presence}`} aria-label="Your status and profile"
+      title={`${state.me.display}${state.me.status ? ` — ${state.me.status}` : ""}`} onClick={() => {
+        setProfile(true);
+        setSaved(false);
+      }}><Avatar name={state.me.display} id={state.me.id} /><span className="presence-dot" /></button>
+    {state.flags.communities && state.me.identified && state.flags.communityBar && state.communities.map(community => {
       const channels = state.channels.filter(c => c.community_id === community.id);
       const unread = channels.reduce((n, c) => n + c.unread, 0);
+      const mentioned = state.flags.mentions && channels.some(c => c.mentions > 0);
       return <button key={community.id} title={community.name} aria-label={community.name}
         aria-current={channels.some(c => c.id === state.active)} disabled={!channels.length} onClick={() => select(channels[0].id)}>
         {community.name.slice(0, 2).toUpperCase()}
-        {state.flags.communityUnread && unread > 0 && <b>{unread}</b>}
+        {state.flags.communityUnread && unread > 0 ? <b className={mentioned ? "mention-count" : undefined}>{unread}</b>
+          : mentioned && <b className="mention-count" aria-label="Unread mentions">@</b>}
       </button>;
     })}
+    {profile && <Modal title="Status and profile" close={() => setProfile(false)}>
+      <p>Signed in as <strong>@{state.me.primary_nickname ?? state.me.username}</strong></p>
+      {saved && <p role="status">Status saved.</p>}
+      {state.me.identified ? <ActionForm label="Save status" submit={async () => {
+        await api("profile", {
+          display: state.me.display,
+          bio: state.me.bio,
+          presence,
+          status,
+        });
+        await refresh();
+        setSaved(true);
+      }}>
+        <label>Presence<select value={presence} onChange={e => setPresence(e.target.value as typeof presence)}>
+          {Object.entries(presenceNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select></label>
+        <label>Custom status<input value={status} onChange={e => setStatus(e.target.value)}
+          maxLength={80} placeholder="What are you up to?" /></label>
+      </ActionForm> : <p>Identify a registered nickname in My settings to set a persistent status.</p>}
+      <small>Focus is intended for mentions only. Do not disturb suppresses optional notifications; Invisible hides your online state.</small>
+    </Modal>}
   </nav>;
 }
 
@@ -55,6 +92,18 @@ export function CommunityHeading({ community, state, refresh, select }: {
     </div>
     {open && <Modal title={community.name} close={() => setOpen(false)}>
       <p>{owner ? "Community Owner" : community.role === "moderator" ? "Community Moderator" : "Community member"}</p>
+      {owner && <ActionForm label="Save discovery settings" submit={async fields => {
+        await api(`${path}`, {
+          description: fields.get("description"),
+          listed: fields.has("listed"),
+        }, "PATCH");
+        await refresh();
+        setOpen(false);
+      }}>
+        <label>Description<textarea name="description" defaultValue={community.description} maxLength={280} /></label>
+        <label className="choice"><input type="checkbox" name="listed" defaultChecked={community.listed} />
+          Show this Community in local discovery</label>
+      </ActionForm>}
       {flags.copyInvite && <ActionForm label={copied ? "Copied" : "Copy invitation"} submit={async () => {
         await navigator.clipboard.writeText(community.invite);
         setCopied(true);

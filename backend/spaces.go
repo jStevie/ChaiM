@@ -317,7 +317,7 @@ func (q *request) privateMessage() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	id, err := q.post(channel, body, nil)
+	id, err := q.post(channel, body, nil, 0)
 	if err != nil {
 		return nil, err
 	}

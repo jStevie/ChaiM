@@ -2,6 +2,40 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { X } from "lucide-react";
 import { errorMessage } from "../lib/chat";
 
+export interface ContextAction {
+  label: string;
+  run: () => void;
+  disabled?: boolean;
+}
+
+export function ContextMenu({ x, y, actions, close }: {
+  x: number; y: number; actions: ContextAction[]; close: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const outside = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) close();
+    };
+    const keyboard = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", keyboard);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", keyboard);
+    };
+  }, [close]);
+  return <div ref={ref} className="context-menu" role="menu" style={{
+    left: Math.min(x, window.innerWidth - 240), top: Math.min(y, window.innerHeight - actions.length * 38 - 16),
+  }}>
+    {actions.map(action => <button key={action.label} role="menuitem" disabled={action.disabled} onClick={() => {
+      close();
+      action.run();
+    }}>{action.label}</button>)}
+  </div>;
+}
+
 export function Mark() {
   return <svg aria-hidden="true" width="38" height="38" viewBox="0 0 40 40" fill="none">
     <path fill="currentColor" d="M20 3C9 3 2 10 2 19c0 5 2 8 5 11l-2 8 10-4c2 1 4 1 6 1 10 0 17-7 17-16S31 3 20 3Z" />

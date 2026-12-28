@@ -80,9 +80,14 @@ to Admins. **My Settings** beside your profile is personal, not global.
   bans. Community Owners and Moderators have authority in that Community only.
 - **Channels & messages:** allow top-level channels, joining to create, guest
   creation or moderation, registration, history choices, staff listings,
-  commands, uploads, GIFs and reactions independently. Unregistered channels
+  commands, uploads, GIFs, reactions, replies, `@nickname` mentions, text
+  formatting and pinned messages independently. Unregistered channels
   disappear when empty. Registered owners can opt into retaining history.
-  Guest moderator powers expire with the guest session.
+  Guest moderator powers expire with the guest session. Settings saved by an
+  earlier version gain newly added switches turned on.
+  The account switch for invitation-only registration issues one-use codes
+  from Global Settings; Home discovery lists Communities only when their
+  owner enables it.
 - **Social:** configure Friends, requests, direct messages, nickname and guest
   messaging, offline delivery and named groups of 2-9 other registered accounts.
   Friends-only rules for messages and group invitations are independent. With
@@ -211,6 +216,22 @@ and restore to a new SQLite file. To add PostgreSQL:
 The named `CHAIM_*_URL` profiles can be prepared for primary use or export.
 These labels do not provision cloud services. Hosted connectivity, TLS, role
 permissions and provider-specific restrictions must be verified separately.
+
+### Upgrade a PostgreSQL database from an earlier version
+
+Replies, mentions and pinned messages added three message columns. Local
+SQLite stores gain them automatically at startup. A PostgreSQL primary or
+export destination prepared with an earlier [schema.sql](backend/schema.sql)
+does not. ChaiM then stops at startup with "An administrator must apply
+backend/upgrade.sql to this PostgreSQL database.", refuses to switch to it,
+or shows "Retrying: an administrator must apply upgrade.sql to the
+destination" for export.
+
+As the **administrator** (never as `chaim_app`), apply
+[upgrade.sql](backend/upgrade.sql) to each such database, for example via
+Supabase SQL Editor. It only adds missing columns and an index, keeps all
+existing data and is safe to run again. Never run `schema.sql` on an existing
+database. Then recreate the app with the startup command.
 
 ### Optional local PostgreSQL service
 
@@ -397,6 +418,8 @@ Never add `-v` to `down`; these commands do not remove historical volumes.
 This is not a production-ready public service. Abuse/rate controls beyond
 authentication attempts, broad moderation tools, user blocking, online GIF
 search, custom emoji, production HTTPS, off-host recovery, formal security review
-and remote-network call verification still need work. Do not expose open guest
+and remote-network call verification still need work. Stoat features still
+missing, such as profile pictures, custom status and kicking, are listed in the
+[feature baseline](FEATURE_BASELINE.md). Do not expose open guest
 access to the public internet until appropriate deployment protections are in
 place.

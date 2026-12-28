@@ -1,13 +1,14 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Paperclip, Send, Smile, X } from "lucide-react";
-import { api, channelTitle, errorMessage, reactions, type Channel, type Snapshot } from "../lib/chat";
+import { api, channelTitle, errorMessage, reactions, type Channel, type Message, type Snapshot } from "../lib/chat";
 import { ActionForm, Modal } from "./Common";
 import type { Navigate } from "./Navigation";
 
 type Dialog = "help" | "identify" | "recover" | "register" | "list";
 
-export function MessageComposer({ channel, state, paused, refresh, select }: {
+export function MessageComposer({ channel, state, paused, refresh, select, reply, cancelReply }: {
   channel: Channel; state: Snapshot; paused: boolean; refresh: () => Promise<void>; select: Navigate;
+  reply?: Message; cancelReply: () => void;
 }) {
   const { flags, me } = state;
   const draft = `chaim:draft:${state.identity}:${channel.conversation_key}`;
@@ -33,6 +34,9 @@ export function MessageComposer({ channel, state, paused, refresh, select }: {
   const picker = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File>();
   const [emoji, setEmoji] = useState(false);
+  useEffect(() => {
+    if (reply) input.current?.focus();
+  }, [reply]);
   function pick(gif: boolean) {
     if (!picker.current) return;
     picker.current.accept = gif ? "image/gif" : "";
@@ -108,8 +112,10 @@ export function MessageComposer({ channel, state, paused, refresh, select }: {
         if (file) {
           form.append("file", file);
           form.append("body", body);
+          if (reply) form.append("replyTo", String(reply.id));
         }
-        await api(`channels/${channel.id}/messages`, file ? form : { body });
+        await api(`channels/${channel.id}/messages`, file ? form : { body, replyTo: reply?.id });
+        cancelReply();
         await refresh();
       }
       setFile(undefined);
@@ -132,6 +138,8 @@ export function MessageComposer({ channel, state, paused, refresh, select }: {
       }}>{symbol}</button>)}</div>}
     {file && <div className="row">{file.name}<button className="icon" disabled={busy}
       aria-label="Remove attachment" onClick={() => setFile(undefined)}><X /></button></div>}
+    {reply && <div className="row replying"><span>Replying to <strong>{reply.display}</strong></span>
+      <button className="icon" disabled={busy} aria-label="Cancel reply" onClick={cancelReply}><X /></button></div>}
     <input hidden ref={picker} type="file" onChange={event => {
       const chosen = event.target.files?.[0];
       if (chosen && chosen.size <= 5 * 1024 * 1024 && chosen.size > 0) {
@@ -147,6 +155,10 @@ export function MessageComposer({ channel, state, paused, refresh, select }: {
       <textarea ref={input} aria-label="Message" placeholder={`Message ${channelTitle(channel)}`}
         rows={1} value={body} readOnly={busy} maxLength={4000} onChange={e => setBody(e.target.value)}
         onKeyDown={e => {
+          if (e.key === "Escape" && reply) {
+            e.preventDefault();
+            cancelReply();
+          }
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             e.currentTarget.form?.requestSubmit();

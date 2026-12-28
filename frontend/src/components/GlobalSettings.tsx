@@ -30,6 +30,7 @@ interface Settings {
   presets: Record<string, Partial<Flags>>;
   grants?: { name: string; sections: string[] | null; admin: boolean }[];
   audit?: { when: string; actor: string; action: string }[];
+  invites?: { code: string; created: string; expires: string; used: boolean }[];
   storage?: Storage;
 }
 type Save = (path: string, changes: object) => Promise<void>;
@@ -120,6 +121,18 @@ function Permissions({ data, save }: { data: Settings; save: Save }) {
 
 function recoveryPoint(name: string) {
   return `${name.slice(0, 4)}-${name.slice(4, 6)}-${name.slice(6, 8)} ${name.slice(9, 11)}:${name.slice(11, 13)}:${name.slice(13, 15)} UTC (${name.slice(17, 23)})`;
+}
+
+function Invites({ data, save }: { data: Settings; save: Save }) {
+  return <section className="stack">
+    <h2>Account invitations</h2>
+    <p>Each new code can be used once and expires after seven days. It is needed only when the <strong>Require an account invitation to register</strong> switch is on.</p>
+    <ActionForm label="Create account invitation" submit={() => save("account-invites", {})} />
+    {data.invites?.length ? data.invites.map(invite => <div className="access-row" key={invite.code}>
+      <strong>{invite.code}</strong> <button className="link" onClick={() => void navigator.clipboard.writeText(invite.code)}>Copy</button><br />
+      <small>{invite.used ? "Used" : `Expires ${new Date(invite.expires).toLocaleDateString()}`}</small>
+    </div>) : <p>No active account invitations.</p>}
+  </section>;
 }
 
 function Databases({ data, storage, save, reload }: {
@@ -225,6 +238,7 @@ export function GlobalSettings({ state, close, refresh }: {
   const tabs = data ? [
     ...(Object.keys(data.switches).length ? ["Features"] : []),
     ...(data.admin ? ["Permissions"] : []),
+    ...(data.invites ? ["Invites"] : []),
     ...(data.storage ? ["Storage"] : []),
     ...(data.admin ? ["Activity"] : []),
   ] : [];
@@ -245,6 +259,7 @@ export function GlobalSettings({ state, close, refresh }: {
           Global Settings changed. <button className="link" onClick={load}>Reload settings</button></p>}
         {tab === "Features" && <Features key={data.version} data={data} save={save} />}
         {tab === "Permissions" && data.admin && <Permissions key={data.version} data={data} save={save} />}
+        {tab === "Invites" && data.invites && <Invites key={data.version} data={data} save={save} />}
         {tab === "Storage" && data.storage &&
           <Databases key={data.version} data={data} storage={data.storage} save={save} reload={load} />}
         {tab === "Activity" && data.admin && <section className="stack">

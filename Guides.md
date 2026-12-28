@@ -17,6 +17,7 @@ Start with the [project overview](README.md), the
 - [Choose a chat experience](#choose-a-chat-experience)
 - [Control who can enter](#control-who-can-enter)
 - [Manage Communities, channels and private chat](#manage-communities-channels-and-private-chat)
+- [Reply, mention, format and pin messages](#reply-mention-format-and-pin-messages)
 - [Use calls and local GIFs](#use-calls-and-local-gifs)
 - [Delegate access without causing lockout](#delegate-access-without-causing-lockout)
 - [Choose and protect a database](#choose-and-protect-a-database)
@@ -109,11 +110,16 @@ Common choices include:
 - **Communities:** navigation, Commons enrollment, invitations, creation,
   roles, bans and restoration.
 - **Channels & messages:** top-level channels, history, slash commands,
-  uploads, GIFs and reactions.
+  uploads, GIFs, reactions, replies, mentions, text formatting and pins.
 - **Social:** Friends, direct messages, offline delivery and private groups.
 - **Calls:** voice, camera and screen sharing.
 - **Appearance:** display names, grouped members, themes, alerts, emoji and
   searching loaded messages.
+
+When an account invitation is required, open **Global Settings > Invites** to
+create a one-use code. Each code expires after seven days. From the Home
+screen, a listed Community can be joined directly; Community Owners control
+the listing and description from Community settings.
 
 Turning off guest entry requires separate confirmation because active guest
 sessions and calls end immediately. Hiding a private conversation type does
@@ -162,6 +168,34 @@ Community Owners and Moderators control membership within that Community only.
 Those roles do not automatically grant installation-wide Global Settings
 access. Friends-only direct messages and group invitations remain independent
 requirements even if the Friends interface is later hidden.
+
+## Reply, mention, format and pin messages
+
+Each feature has its own switch under **Global Settings > Features >
+Channels & messages**. All four start on.
+
+- **Reply:** hover a message and choose the reply arrow (on touch screens the
+  message buttons are always shown). "Replying to …" appears above the
+  message box; × or Escape cancels. The sent message shows a short quote.
+  Select it to jump to the original, which must be within the loaded messages.
+- **Mention:** type `@` and the username of someone who can see the
+  conversation, for example `@test_admin`. Their copy of the message is
+  highlighted and the conversation shows a red `@` count in the sidebar
+  until they read it. Unknown names stay plain text. Editing a message
+  updates who is mentioned.
+- **Format:** `**bold**`, `*italic*`, `~~strikethrough~~`, `` `code` ``,
+  a code block between lines of three backticks, `> quote` at the start of a
+  line and `||spoiler||`, which stays hidden until selected. Web addresses
+  starting with `http://` or `https://` become links that open in a new tab.
+  With formatting off, people see the text exactly as typed.
+- **Pin:** in channels, Owners and Moderators use the pin button on a message.
+  In direct messages and private groups anyone in the conversation can pin.
+  The pin button in the header lists up to 50 pinned messages; select one to
+  jump to it.
+
+Turning a switch off hides the controls and blocks new replies or pins.
+Existing replies and pins are kept and reappear when the switch is turned
+back on. Mentions typed while **mentions** is off are not recorded.
 
 ## Use calls and local GIFs
 
@@ -257,6 +291,9 @@ check PostgreSQL permissions and freshness and never authorize offline access.
 Follow [Optional PostgreSQL connections](TESTING_INSTRUCTIONS.md#optional-postgresql-connections)
 for preparation. Never run [schema.sql](backend/schema.sql) against an active
 or historical database. It is initial schema for a new, empty destination.
+A database prepared for an earlier ChaiM version needs the administrator to
+apply [upgrade.sql](backend/upgrade.sql) once; see
+[Upgrade a PostgreSQL database](TESTING_INSTRUCTIONS.md#upgrade-a-postgresql-database-from-an-earlier-version).
 
 ## Back up, move or restore chat data
 

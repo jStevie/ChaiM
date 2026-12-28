@@ -2,7 +2,8 @@
 
 **Start here:** [Open ChaiM](http://127.0.0.1:3210) |
 [Testing instructions](TESTING_INSTRUCTIONS.md) |
-[Numbered screen map](COMPONENT_MAP.md)
+[Numbered screen map](COMPONENT_MAP.md) |
+[Feature baseline](FEATURE_BASELINE.md)
 
 ChaiM can run as account-based Communities, IRC-style guest channels or a
 mix. A Community is what earlier versions called a server. The same Go
@@ -24,13 +25,14 @@ the original Stoat fork. They are not used to start ChaiM. Use
 | Commons, Community membership, invitations, bans and restoration | [Communities](backend/communities.go) and [Community controls](frontend/src/components/Communities.tsx) | Joining a top-level channel by name |
 | Friends, requests, named groups and private conversations | [Social rules](backend/social.go), [private chat](backend/spaces.go) and [Friends](frontend/src/components/Friends.tsx) | Public directory and Community membership |
 | Joining, parting, registering and moderating top-level channels | [Channel behavior](backend/spaces.go) | Community and installation permissions |
-| Sending, editing, deleting, reading and reacting | [Messages](backend/messages.go) | How messages look in 04 |
+| Sending, replying, mentioning, pinning, editing, deleting, reading and reacting | [Messages](backend/messages.go) and [snapshot](backend/state.go) | How messages look in 04, including [formatting](frontend/src/components/Formatted.tsx) |
 | Visible channels, effective roles, members, unread counts and history | [Snapshot](backend/state.go), [SQLite access view](backend/sqlite.sql), [PostgreSQL access view](backend/schema.sql) and [browser types](frontend/src/lib/chat.ts) | UI-only hiding is not authorization |
 | Offline private-message queue, delivery and expiry | [Message handling](backend/messages.go), [snapshot](backend/state.go) and [cleanup](backend/cleanup.go) | Nickname claims |
 | Upload limits and downloads | [Files](backend/files.go) | Attachment button in 05A |
 | Call access, signal proxy and active camera/screen permissions | [Go call service](backend/calls.go), [LiveKit](infrastructure/calls.yaml) and [call panel](frontend/src/components/CallPanel.tsx) | The separate [test media ports](infrastructure/calls.test.yaml) |
 | Presence, updates, reconnection and drafts | [Live updates](backend/live.go), [browser updates](frontend/src/hooks/useChat.ts) and [composer](frontend/src/components/MessageComposer.tsx) | Persistent message records |
 | Main database and named connection profiles | [Shared storage](backend/storage.go), [PostgreSQL adapter](backend/postgres.go), [Compose](infrastructure/compose.yml) and [blank profile template](.env.example) | Historical database volumes and private credentials |
+| Upgrading a PostgreSQL database prepared for an earlier version | [Administrator upgrade](backend/upgrade.sql), [startup check](backend/postgres.go) and [automatic SQLite upgrade](backend/storage.go) | The initial [schema](backend/schema.sql), which is only for new, empty databases |
 | Optional one-way export | [Export worker](backend/sync.go), [export safeguards](backend/sync.sql) and [setup guide](TESTING_INSTRUCTIONS.md) | Switching the primary or taking a backup |
 | Public directory and recent-message caches | [SQLite read cache](backend/cache.go) and [PostgreSQL revisions](backend/schema.sql) | Local writable history and Redis presence |
 | Protected backups, moves and restores | [Storage operations](backend/backup.go) and [installation control](backend/admin.go) | Admin appointments and grants never come from the snapshot |

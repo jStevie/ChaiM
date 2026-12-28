@@ -24,10 +24,10 @@ use the menu for navigation or the people button for 06.
 
 | Number and name | What to point at | Easy to confuse with |
 | --- | --- | --- |
-| **01 Communities** | Community shortcuts and unread counts, create/join by invitation, Community settings, invitation codes, new channels and restoring banned members | Top-level channels in 02; Community is the new name for a server |
-| **02 Channel Sidebar** | Channels by Community, top-level channels, private chats, join/create by name, channel settings and listed-channel browser | The active channel shown in 03 |
-| **03 Channel Header** | Current conversation, call, loaded-message search and member-list buttons | Channel list in 02 |
-| **04 Message History** | Posted messages, author names, identity labels, timestamps, reactions or attachments | The draft in 05 |
+| **01 Communities** | Community shortcuts with unread or mention counts, create/join by invitation, Community settings, invitation codes, new channels and restoring banned members | Top-level channels in 02; Community is the new name for a server |
+| **02 Channel Sidebar** | Channels by Community, top-level channels, private chats, unread counts and red `@` mention counts, join/create by name, channel settings and listed-channel browser | The active channel shown in 03 |
+| **03 Channel Header** | Current conversation, call, loaded-message search, pinned-message list and member-list buttons | Channel list in 02 |
+| **04 Message History** | Posted messages, author names, identity labels, timestamps, replies, highlighted mentions, text formatting, Pinned labels, reactions or attachments, and the Reply and Pin actions | The draft in 05 |
 | **05 Message Composer** | Where you type messages and IRC-style slash commands | Messages already sent in 04 |
 | **06 Member List** | Grouped or ungrouped people, identity cards, private messages, friend requests, roles and Community bans | Community Owner/Moderator powers cover one Community; Channel Owner/Moderator powers cover one channel |
 | **07 My Profile** | Your current nickname, connection status and account settings | Other people in 06 |
@@ -37,6 +37,7 @@ use the menu for navigation or the people button for 06.
 | **11 My Settings** | Gear beside your profile: account, nicknames, theme, alerts and sign-out | Installation-wide changes in 12 |
 | **12 Global Settings** | Above 07 for ChaiM Admins and Section Managers. Features, editable presets, review, permissions, storage and recent activity as authorized | Staff and moderation roles alone don't open this menu |
 | **13 First-run setup** | One-use Operator code, first ChaiM Admin, Commons ownership and defaults | Normal sign-in in 08 |
+| **14 Home** | Home/Friends-style landing, Saved Notes and shortcuts back to direct, group and Community conversations | A channel conversation in 03-05 |
 
 The Community bar can be hidden without hiding the Community channel lists.
 Turning off a conversation type hides its history and files. A friends-only
@@ -54,6 +55,7 @@ but disables Send.
 | **05D GIF Button** | Choose a GIF from your computer, not an online search |
 | **05E Send Button** | The visible send control |
 | **05F Slash Commands** | Enter `/join`, `/part`, `/nick`, `/msg`, `/identify`, `/recover` or `/help` here |
+| **05G Reply Bar** | "Replying to …" above the text input after choosing Reply in 04; × or Escape cancels |
 
 Password entry for `/identify`, `/recover` and `/register` opens a secure form;
 passwords are not sent as chat messages.
@@ -62,11 +64,11 @@ passwords are not sent as chat messages.
 
 | Number | React source | Styling to check first |
 | --- | --- | --- |
-| 01 | [Communities](frontend/src/components/Communities.tsx) and [Navigation](frontend/src/components/Navigation.tsx) | `.community-rail`, `.community-heading` |
+| 01 | [Communities](frontend/src/components/Communities.tsx) and [Navigation](frontend/src/components/Navigation.tsx) | `.community-rail`, `.rail-home`, `.rail-profile`, `.community-heading` |
 | 02 | [ChannelSidebar](frontend/src/components/Navigation.tsx) | `.sidebar`, `.channels`, `.channel` |
-| 03 | [ChatHeader](frontend/src/components/ChatHeader.tsx) | `.chat > .bar` |
-| 04 | [MessageHistory](frontend/src/components/MessageHistory.tsx) | `.history`, `.message`, `.actions` |
-| 05, 05A-F | [MessageComposer](frontend/src/components/MessageComposer.tsx) | `.compose`, `.compose textarea` |
+| 03 | [ChatHeader](frontend/src/components/ChatHeader.tsx) | `.chat > .bar`, `.pin-entry` |
+| 04 | [MessageHistory](frontend/src/components/MessageHistory.tsx) and [message formatting](frontend/src/components/Formatted.tsx) | `.history`, `.message`, `.actions`, `.body`, `.mention`, `.reply-quote`, `.pinned` |
+| 05, 05A-G | [MessageComposer](frontend/src/components/MessageComposer.tsx) | `.compose`, `.compose textarea`, `.replying` |
 | 06 | [MemberList](frontend/src/components/MemberList.tsx) | `.members`, `.people` |
 | 07, 11 | [MyProfile](frontend/src/components/Navigation.tsx) and [Preferences](frontend/src/components/Preferences.tsx) | `.profile`, theme variables |
 | 08 | [Account](frontend/src/components/Account.tsx) | `.entry`, `.welcome`, `.account` |
@@ -74,6 +76,7 @@ passwords are not sent as chat messages.
 | 10 | [CallPanel](frontend/src/components/CallPanel.tsx) | `.call`, `.streams` |
 | 12 | [GlobalSettings](frontend/src/components/GlobalSettings.tsx) and [entry button](frontend/src/components/Navigation.tsx) | `.global-entry`, `.global-settings`, `.settings-group` |
 | 13 | [Setup](frontend/src/components/Setup.tsx) | `.setup`, `.entry`, `.account` |
+| 14 | [Home](frontend/src/components/Home.tsx) | `.home-view`, `.home-grid`, `.home-entry` |
 
 [The page](frontend/src/app/page.tsx) puts the parts together.
 [Colors and layout](frontend/src/app/globals.css) and

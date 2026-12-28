@@ -34,6 +34,7 @@ var switches = map[string][]feature{
 	accounts: {
 		{"guests", "Allow guest entry", ""},
 		{"registration", "Allow public registration", ""},
+		{"inviteRegistration", "Require an account invitation to register", "registration"},
 		{"nickChanges", "Allow nickname changes", ""},
 		{"extraNicks", "Register additional nicknames", ""},
 		{"identification", "Let account holders change nickname protection", ""},
@@ -66,6 +67,10 @@ var switches = map[string][]feature{
 		{"uploads", "Upload files other than GIFs", ""},
 		{"gifs", "Upload local GIFs", ""},
 		{"reactions", "Show and add reactions", ""},
+		{"replies", "Reply to messages", ""},
+		{"mentions", "Highlight and count @nickname mentions", ""},
+		{"formatting", "Text formatting and clickable links", ""},
+		{"pins", "Pin messages", ""},
 	},
 	social: {
 		{"friends", "Friends", ""},
@@ -103,14 +108,28 @@ func preset(name string) features {
 	var off []string
 	switch name {
 	case "Classic":
-		off = []string{"guests", "standalone", "guestCreate", "guestModeration", "commands", "nicknameDMs", "guestDMs", "nickChanges", "extraNicks", "recovery"}
+		off = []string{"guests", "standalone", "guestCreate", "guestModeration", "commands", "nicknameDMs", "guestDMs", "nickChanges", "extraNicks", "recovery", "inviteRegistration"}
 	case "IRC":
-		off = []string{"communities", "communityBar", "commons", "autoJoin", "friends", "groups", "dmFriends", "groupFriends", "displayNames", "groupMembers", "themes", "alerts"}
+		off = []string{"communities", "communityBar", "commons", "autoJoin", "friends", "groups", "dmFriends", "groupFriends", "displayNames", "groupMembers", "themes", "alerts", "inviteRegistration"}
 	case "Mixed":
-		off = []string{"dmFriends", "groupFriends"}
+		off = []string{"dmFriends", "groupFriends", "inviteRegistration"}
 	}
 	for _, k := range off {
 		f[k] = false
+	}
+	return f
+}
+
+// Settings saved before a switch existed gain it switched on, matching the
+// Stoat feature baseline. Unknown switches still fail validation.
+func addNewSwitches(f features) features {
+	if f == nil {
+		return f
+	}
+	for k := range preset("Classic") {
+		if _, ok := f[k]; !ok {
+			f[k] = k != "inviteRegistration"
+		}
 	}
 	return f
 }
@@ -177,7 +196,8 @@ func (q *request) current(version string) error {
 
 func (q *request) options() (any, error) {
 	return map[string]any{"setup": !q.control.Ready, "preset": q.initialPreset(), "guests": q.flags["guests"],
-		"registration": q.flags["registration"], "recovery": q.flags["recovery"], "version": q.version}, nil
+		"registration": q.flags["registration"], "inviteRegistration": q.flags["inviteRegistration"],
+		"recovery": q.flags["recovery"], "version": q.version}, nil
 }
 
 func (q *request) settings() (any, error) {
@@ -201,6 +221,14 @@ func (q *request) settings() (any, error) {
 	}
 	result := map[string]any{"version": q.version, "sections": q.sections(), "switches": visible, "flags": q.flags,
 		"presets": starts, "admin": q.control.admin(q.key)}
+	if q.may(accounts) {
+		invites, err := q.list(`SELECT code,created,expires,used_by IS NOT NULL AS used FROM account_invites
+			WHERE expires>datetime('now','subsec') ORDER BY created DESC LIMIT 100`)
+		if err != nil {
+			return nil, err
+		}
+		result["invites"] = invites
+	}
 	if q.control.admin(q.key) {
 		list, err := q.list("SELECT account_key,primary_nickname FROM users WHERE password IS NOT NULL ORDER BY primary_nickname")
 		if err != nil {
@@ -379,10 +407,13 @@ var routeFeatures = map[string][]string{
 	"POST /api/channels/{id}/role":        {"standalone"},
 	"POST /api/channels/{id}/call":        {"calls"},
 	"POST /api/messages/{id}/react":       {"reactions"},
+	"POST /api/messages/{id}/pin":         {"pins"},
 	"POST /api/msg":                       {"commands", "direct", "nicknameDMs"},
 	"POST /api/private":                   {"direct"},
 	"POST /api/communities":               {"communities", "createCommunity"},
 	"POST /api/communities/join":          {"communities", "joinCommunity"},
+	"POST /api/communities/{id}/join":     {"communities", "joinCommunity"},
+	"PATCH /api/communities/{id}":         {"communities"},
 	"POST /api/communities/{id}/invite":   {"communities", "replaceInvite"},
 	"POST /api/communities/{id}/channels": {"communities", "communityChannels"},
 	"POST /api/communities/{id}/role":     {"communities"},

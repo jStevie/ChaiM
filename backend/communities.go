@@ -88,6 +88,52 @@ func (q *request) joinCommunity() (any, error) {
 	return first, nil
 }
 
+func (q *request) joinDiscoveredCommunity() (any, error) {
+	var id, first int64
+	err := q.db.QueryRowContext(q, `SELECT c.id,min(ch.id) FROM communities c
+		JOIN channels ch ON ch.community_id=c.id
+		LEFT JOIN community_members existing ON existing.community_id=c.id AND existing.user_id=?2
+		WHERE c.id=?1 AND c.listed AND (NOT c.commons OR ?3)
+		AND (existing.role IS NULL OR existing.role='member') GROUP BY c.id`,
+		q.id(), q.user, q.flags["commons"]).Scan(&id, &first)
+	if err != nil {
+		return nil, err
+	}
+	if err = requireChange(q.db.ExecContext(q, `INSERT INTO community_members VALUES(?1,?2,'member')
+		ON CONFLICT(community_id,user_id) DO UPDATE SET role=community_members.role WHERE community_members.role<>'banned'`, id, q.user)); err != nil {
+		return nil, err
+	}
+	q.notifyChannel(first, 0)
+	return first, nil
+}
+
+func (q *request) editCommunity() (any, error) {
+	role, err := q.communityAuthority()
+	if err != nil {
+		return nil, err
+	}
+	if role != "owner" {
+		return nil, forbidden
+	}
+	var input struct {
+		Description string
+		Listed      bool
+	}
+	if err = q.decode(&input); err != nil {
+		return nil, err
+	}
+	input.Description = strings.TrimSpace(input.Description)
+	if utf8.RuneCountInString(input.Description) > 280 {
+		return nil, invalid("Keep the Community description to 280 characters.")
+	}
+	if err = requireChange(q.db.ExecContext(q, "UPDATE communities SET description=?1,listed=?2 WHERE id=?3",
+		input.Description, input.Listed, q.id())); err != nil {
+		return nil, err
+	}
+	q.notifyCommunity()
+	return true, nil
+}
+
 func (q *request) communityAuthority() (string, error) {
 	var role string
 	err := q.db.QueryRowContext(q, `SELECT role FROM community_members m JOIN communities c ON c.id=m.community_id
@@ -204,16 +250,25 @@ func (s *server) handoffCommons(ctx context.Context, from, to int64) error {
 
 func (q *request) communityState(s *snapshot) error {
 	s.Communities = []map[string]any{}
+	s.Discoveries = []map[string]any{}
 	s.Bans = []map[string]any{}
 	if !q.flags["communities"] || q.guestSession {
 		return nil
 	}
 	var err error
-	s.Communities, err = q.list(`SELECT b.id,b.name,b.commons,m.role,
+	s.Communities, err = q.list(`SELECT b.id,b.name,b.commons,b.description,b.listed,m.role,
 		CASE WHEN ?2 THEN b.invite ELSE '' END AS invite
 		FROM communities b JOIN community_members m ON b.id=m.community_id
 		WHERE m.user_id=?1 AND m.role<>'banned' AND (NOT b.commons OR ?3) ORDER BY b.id`,
 		q.user, q.flags["copyInvite"], q.flags["commons"])
+	if err != nil {
+		return err
+	}
+	s.Discoveries, err = q.list(`SELECT c.id,c.name,c.description,
+		(SELECT count(*) FROM community_members WHERE community_id=c.id AND role<>'banned') AS members
+		FROM communities c WHERE c.listed AND (NOT c.commons OR ?2)
+		AND NOT EXISTS(SELECT 1 FROM community_members WHERE community_id=c.id AND user_id=?1)
+		ORDER BY c.name`, q.user, q.flags["commons"])
 	if err != nil || !q.flags["restoreMember"] {
 		return err
 	}

@@ -49,12 +49,34 @@ func TestExistingSQLiteKeepsIRCAndIdentities(t *testing.T) {
 			t.Fatal(err)
 		}
 		var keys string
-		err = s.db.QueryRow(`SELECT account_key||conversation_key FROM users u JOIN channels c ON c.created_by=u.id WHERE c.id=9`).Scan(&keys)
-		if err != nil || keys == "" || before != "" && keys != before || !s.flags["guests"] || s.flags["communities"] || s.control.Ready {
+		var profile bool
+		err = s.db.QueryRow(`SELECT account_key||conversation_key,u.presence='online' AND u.status=''
+			FROM users u JOIN channels c ON c.created_by=u.id WHERE c.id=9`).Scan(&keys, &profile)
+		if err != nil || keys == "" || !profile || before != "" && keys != before || !s.flags["guests"] || s.flags["communities"] || s.control.Ready {
 			t.Fatal("existing installation was reset", err)
 		}
 		before = keys
 		s.db.Close()
+	}
+}
+
+func TestEarlierMessagesGainReplyMentionAndPinColumns(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "chaim.sqlite")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	execLocal(t, db, `CREATE TABLE messages(id INTEGER PRIMARY KEY,channel_id INTEGER NOT NULL,user_id INTEGER,
+			author_nick TEXT NOT NULL,body TEXT NOT NULL,recipient_id INTEGER,queued_until TEXT,
+			created TEXT NOT NULL DEFAULT (datetime('now','subsec')),edited INTEGER NOT NULL DEFAULT 0) STRICT;
+		INSERT INTO messages(channel_id,user_id,author_nick,body) VALUES(1,1,'first','kept')`)
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var ok bool
+	if err = testStore(t, path).QueryRow(`SELECT body='kept' AND reply_to IS NULL AND mentions='' AND NOT pinned
+		FROM messages`).Scan(&ok); err != nil || !ok {
+		t.Fatal("earlier message not upgraded", err)
 	}
 }
 

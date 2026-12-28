@@ -2,10 +2,43 @@ package main
 
 import (
 	"crypto/rand"
+	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"unicode/utf8"
 )
+
+func (q *request) notes() (any, error) {
+	if q.guestSession {
+		return nil, forbidden
+	}
+	tx, err := q.db.BeginTx(q, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	var id int64
+	err = tx.QueryRowContext(q, `SELECT c.id FROM channels c
+		WHERE c.private_group AND c.created_by=?1 AND c.name='Saved Notes'
+		AND EXISTS(SELECT 1 FROM channel_members WHERE channel_id=c.id AND user_id=?1)
+		AND (SELECT count(*) FROM channel_members WHERE channel_id=c.id)=1 LIMIT 1`, q.user).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = tx.QueryRowContext(q, `INSERT INTO channels(name,created_by,private_group,keep_history,conversation_key)
+			VALUES('Saved Notes',?1,true,true,?2) RETURNING id`, q.user, rand.Text()).Scan(&id)
+		if err == nil {
+			_, err = tx.ExecContext(q, "INSERT INTO channel_members(channel_id,user_id) VALUES(?1,?2)", id, q.user)
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, err
+	}
+	q.notifyUser(q.user)
+	return id, nil
+}
 
 func (q *request) friend() (any, error) {
 	var input struct{ Nickname, Action string }

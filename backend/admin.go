@@ -133,7 +133,7 @@ func (s *server) initialize(ctx context.Context, root string) error {
 		s.flags = preset(s.initialPreset())
 		return nil
 	}
-	if json.Unmarshal([]byte(options), &s.flags) != nil || json.Unmarshal([]byte(audit), &s.history) != nil || validateFlags(s.flags) != nil {
+	if json.Unmarshal([]byte(options), &s.flags) != nil || json.Unmarshal([]byte(audit), &s.history) != nil || validateFlags(addNewSwitches(s.flags)) != nil {
 		return errors.New("invalid saved chat settings")
 	}
 	if err = validateAdmins(ctx, s.db, c); err != nil {

@@ -32,6 +32,17 @@ The origin branch also confirms these missing or incomplete surfaces:
   supported.
 - Optional external/object-storage media support and encrypted media storage
   comparable to the old file-server setup.
+- Saved Notes, unread conversation shortcuts, server folders and navigation
+  state, all part of the pinned web client's Home and rail.
+- Session/device management, account switching, notification levels, timed
+  mutes and mark-as-read actions.
+- Rich profile views with pronouns and mutual friends/groups; role icons,
+  colors, ordering and hoisting; and server audit/reporting workflows.
+- Client appearance, voice/video, language and notification preferences;
+  compact mode, advanced controls and feedback destinations.
+- Attachment viewers and website, image, video, audio and text embeds.
+- Slow mode, message reports, member timeouts and the complete user/message/
+  channel/server context-menu action set.
 - The full Stoat settings/navigation experience named below, which the
   wrapper alone cannot enumerate in full.
 
@@ -46,13 +57,17 @@ password reset and two-factor sign-in.
 The next UI audit and implementation must include, at minimum:
 
 - The home destination and home icon.
+- Saved Notes and Home/Friends/direct/group conversation shortcuts.
 - The Community/server rail and a profile control beneath it.
+- Server folders and persisted expanded/collapsed navigation state.
 - Opening that profile control to set presence/custom status.
 - Stoat's right-click/context menus for messages, channels, Communities and
   people, with the same useful actions rather than only hover buttons.
 - A real Community/server discovery experience, not only a list of top-level
   channels.
 - User Settings and Client Settings, not a single small account modal.
+- Session/device, account-switching, language, voice/video, notification,
+  appearance and advanced client controls.
 - Bots, Feedback and Advanced settings destinations.
 - The remaining visual and interaction patterns found in the pinned web build:
   navigation density, member/profile presentation, message actions, modals,
@@ -66,16 +81,32 @@ The next UI audit and implementation must include, at minimum:
    - Record feature behavior and UI surfaces separately, because a visible
      control is not proof that the backend behavior exists.
    - Update `FEATURE_BASELINE.md`, `COMPONENT_MAP.md` and `PROJECT_MAP.md`.
+   - Audit result: the pinned web `7e46da7` and server `v0.16.5` confirmed
+     the complete Home/rail and settings hierarchy, Saved Notes, folders,
+     statuses, sessions, notification/read menus, full search/menus, media
+     embeds/viewers, profile/role/moderation controls, PWA/push, bots/webhooks,
+     GIF/link services, reports, CAPTCHA, invites and account security flows.
 2. **Restore the familiar shell and personal controls**
-   - Home, discovery and the navigation rail.
+   - Home, Saved Notes, discovery and the navigation rail.
+   - Server folders, notification levels, mutes and read actions.
    - Profile, presence, custom status, avatars and backgrounds.
+   - Sessions, account switching and client preferences.
    - User, Client, Feedback and Advanced settings.
    - Reusable right-click menus.
+   - Started: Home, Saved Notes, rail profile/status, persistent presence/custom
+     status, message/channel context menus, settings destinations, compact mode,
+     advanced copy/reset actions and PWA manifest/service worker.
+   - Remaining: Community/person menus, full settings contents, sessions,
+     account switching, notification preferences, folders and richer profile UI.
 3. **Restore Community and chat parity**
    - Invite-only entry and Community discovery.
-   - Categories, richer roles/permissions, blocking and kicking.
+   - Categories, richer roles/permissions, blocking, kicking, timeouts,
+     slow mode, reports and audit workflows.
    - Community identity/media, custom emoji and full message formatting.
+   - Attachment viewers, rich embeds and dedicated search results.
    - Full-history search, larger groups and notification controls.
+   - Started: self-hosted Community discovery with owner listing and one-click
+     join.
 4. **Restore bots and integrations**
    - Bot accounts, tokens, webhooks and their management pages.
    - Online GIF search and metadata/link preview proxying.
@@ -87,6 +118,8 @@ The next UI audit and implementation must include, at minimum:
 6. **Restore account security and abuse controls**
    - CAPTCHA, email verification, password reset and two-factor sign-in.
    - Keep current nickname registration and recovery compatible.
+   - Started: invite-only installation registration with one-use, expiring
+     account invitation codes and an operator settings page.
 7. **Verify and document each release**
    - Add focused backend, migration and frontend/browser tests.
    - Rebuild only the isolated `chaim-check` project for manual checks.
