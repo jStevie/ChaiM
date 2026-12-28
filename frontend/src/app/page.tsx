@@ -25,7 +25,7 @@ export default function Home() {
   return <main className="workspace" key={state.me.id}>
     <div className={`navigation ${menu || !channel ? "visible" : ""}`}>
       <ServerSidebar state={state} space={space} select={select} />
-      <ChannelSidebar state={state} key={space?.id} space={space} select={select} close={() => setMenu(false)}>
+      <ChannelSidebar state={state} key={space?.id} space={space} select={select} close={() => setMenu(false)} refresh={refresh}>
         <MyProfile state={state} refresh={refresh} live={live} />
       </ChannelSidebar>
     </div>

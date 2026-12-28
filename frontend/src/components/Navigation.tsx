@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Check, Copy, Hash, Plus, Settings, X } from "lucide-react";
+import { Check, Copy, Hash, MessagesSquare, Plus, Settings, X } from "lucide-react";
+import { Friends } from "./Friends";
 import { api, type Channel, type Snapshot, type Space } from "../lib/chat";
 import { ActionForm, Avatar, Mark, Modal } from "./Common";
 
@@ -32,8 +33,8 @@ export function ServerSidebar({ state, space, select }: { state: Snapshot; space
   </nav>;
 }
 
-export function ChannelSidebar({ state, space, select, close, children }: {
-  state: Snapshot; space?: Space; select: Navigate; close: () => void; children: React.ReactNode;
+export function ChannelSidebar({ state, space, select, close, children, refresh }: {
+  state: Snapshot; space?: Space; select: Navigate; close: () => void; children: React.ReactNode; refresh: () => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
   const [copy, setCopy] = useState("");
@@ -47,7 +48,7 @@ export function ChannelSidebar({ state, space, select, close, children }: {
   }
   function item(c: Channel) {
     return <button key={c.id} aria-current={state.active === c.id} className="channel" onClick={() => select(c.id)}>
-      <Hash /><span>{c.name}</span>{c.unread > 0 && <b>{c.unread}</b>}
+      {c.space ? <Hash /> : <MessagesSquare />}<span>{c.name}</span>{c.unread > 0 && <b>{c.unread}</b>}
     </button>;
   }
   return <aside className="sidebar">
@@ -69,6 +70,9 @@ export function ChannelSidebar({ state, space, select, close, children }: {
           }}><label>Channel name<input name="name" required maxLength={40} /></label></ActionForm>
         </Modal>}
       </>}
+      <hr />
+      <Friends friends={state.friends} select={select} refresh={refresh} />
+      {state.channels.filter(c => !c.space).map(item)}
     </div>
     {children}
   </aside>;

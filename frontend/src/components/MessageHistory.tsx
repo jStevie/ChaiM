@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Hash, Pencil, Trash2 } from "lucide-react";
-import { api, type Channel, type Message, type Snapshot } from "../lib/chat";
+import { Hash, Pencil, Smile, Trash2 } from "lucide-react";
+import { api, errorMessage, reactions, type Channel, type Message, type Snapshot } from "../lib/chat";
 import { ActionForm, Avatar, Modal } from "./Common";
 
 export function MessageHistory({ state, channel, older, limit, moderate, refresh }: {
@@ -8,6 +8,18 @@ export function MessageHistory({ state, channel, older, limit, moderate, refresh
   moderate: boolean; refresh: () => Promise<void>;
 }) {
   const [action, setAction] = useState<{ kind: "Edit" | "Delete"; message: Message }>();
+  const [picker, setPicker] = useState<number>();
+  const [error, setError] = useState("");
+  async function react(m: Message, emoji: string) {
+    setPicker(undefined);
+    setError("");
+    try {
+      await api(`messages/${m.id}/react`, { emoji, add: !m.reactions.some(r => r.emoji === emoji && r.mine) });
+      await refresh();
+    } catch (cause) {
+      setError(errorMessage(cause));
+    }
+  }
   const end = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const last = state.messages.at(-1);
@@ -32,8 +44,19 @@ export function MessageHistory({ state, channel, older, limit, moderate, refresh
             month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
           })}</time>{m.edited && <small> (edited)</small>}
           <div className="body">{m.body}</div>
+          {m.filename && <a className="attachment" href={`/api/files/${m.id}`} download={m.filename}>
+            {m.mime?.startsWith("image/") && <img loading="lazy" alt={m.filename} src={`/api/files/${m.id}`} />}
+            {m.filename}
+          </a>}
+          {m.reactions.map(r => <button className="reaction" key={r.emoji} aria-pressed={r.mine}
+            onClick={() => react(m, r.emoji)}>{reactions[r.emoji]} {r.count}</button>)}
+          {picker === m.id && <div className="emoji">
+            {Object.entries(reactions).map(([key, symbol]) => <button key={key} aria-label={`React ${key}`}
+              onClick={() => react(m, key)}>{symbol}</button>)}
+          </div>}
         </div>
         <div className="actions">
+          <button className="icon" aria-label="React" onClick={() => setPicker(picker === m.id ? undefined : m.id)}><Smile /></button>
           {m.author === state.me.id && <button className="icon" aria-label="Edit message"
             onClick={() => setAction({ kind: "Edit", message: m })}><Pencil /></button>}
           {(m.author === state.me.id || moderate) && <button className="icon" aria-label="Delete message"
@@ -41,6 +64,7 @@ export function MessageHistory({ state, channel, older, limit, moderate, refresh
         </div>
       </article>)}
     </div>
+    {error && <p role="alert" className="error">{error}</p>}
     <div ref={end} />
     {action && <Modal title={`${action.kind} message`} close={() => setAction(undefined)}>
       <ActionForm label={action.kind === "Edit" ? "Save message" : "Confirm deletion"} submit={async fields => {

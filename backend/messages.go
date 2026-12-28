@@ -18,10 +18,14 @@ func (q *request) message() (string, error) {
 }
 
 func (q *request) send() (any, error) {
+	if strings.HasPrefix(q.r.Header.Get("Content-Type"), "multipart/form-data") {
+		return q.upload()
+	}
 	body, err := q.message()
 	if err != nil {
 		return nil, err
 	}
+
 	var id int
 	err = q.db.QueryRow(q, `INSERT INTO messages(channel_id,user_id,body)
 		SELECT channel_id,user_id,$1 FROM access WHERE user_id=$2 AND channel_id=$3 RETURNING id`, body, q.user, q.id()).Scan(&id)
@@ -30,6 +34,37 @@ func (q *request) send() (any, error) {
 	}
 	q.notifyChannel(q.id(), q.user)
 	return id, nil
+}
+
+func (q *request) react() (any, error) {
+	var input struct {
+		Emoji string
+		Add   bool
+	}
+	if err := q.decode(&input); err != nil {
+		return nil, err
+	}
+	switch input.Emoji {
+	case "like", "love", "laugh", "party":
+	default:
+		return nil, invalid("Unknown reaction.")
+	}
+	query := `WITH permitted AS (
+			SELECT m.id, m.channel_id FROM messages m JOIN access a USING(channel_id)
+			WHERE m.id=$1 AND a.user_id=$2
+		), changed AS (`
+	if input.Add {
+		query += `INSERT INTO reactions SELECT id,$2,$3 FROM permitted ON CONFLICT DO NOTHING`
+	} else {
+		query += `DELETE FROM reactions WHERE message_id IN (SELECT id FROM permitted) AND user_id=$2 AND emoji=$3`
+	}
+	var channel int
+	err := q.db.QueryRow(q, query+`) SELECT channel_id FROM permitted`, q.id(), q.user, input.Emoji).Scan(&channel)
+	if err != nil {
+		return nil, err
+	}
+	q.notifyChannel(channel, 0)
+	return true, nil
 }
 
 func (q *request) edit() (any, error) {

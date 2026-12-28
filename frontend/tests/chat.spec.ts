@@ -79,3 +79,45 @@ test("private server membership and roles govern access to channels", async ({ p
     await other.close();
   }
 });
+
+test("friends can share files, reactions and a group without exposing their direct messages", async ({ page, browser }) => {
+  const friend = await browser.newPage({ baseURL: "http://127.0.0.1:3210" });
+  const third = await browser.newPage({ baseURL: "http://127.0.0.1:3210" });
+  try {
+    const owner = await register(page);
+    const contact = await register(friend);
+    const guest = await register(third);
+    const second = (await snapshot(friend)).me.id;
+    const thirdId = (await snapshot(third)).me.id;
+    const start = (users: number[]) => page.request.post("/api/conversations", { data: { users, name: "Trip" } });
+    expect((await start([second])).status()).toBe(400);
+    await page.getByRole("button", { name: "Friends" }).click();
+    await page.getByLabel("Friend's username").fill(contact.username);
+    await page.getByText("Send friend request").click();
+    await friend.getByRole("button", { name: /Friends/ }).click();
+    await friend.getByLabel(`Accept ${owner.username}`).click();
+    await page.getByRole("checkbox", { name: `@${contact.username}` }).check();
+    await page.getByText("Open private chat").click();
+    await expect(page.getByRole("heading", { name: contact.username, exact: true })).toBeVisible();
+    const dm: number = await (await start([second])).json();
+    const data = Buffer.from("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==", "base64");
+    await page.locator('input[type="file"]').setInputFiles({ name: "wave.gif", mimeType: "image/gif", buffer: data });
+    await page.getByLabel("Send message").click();
+    await expect(page.getByRole("img", { name: "wave.gif" })).toBeVisible();
+    const message = (await snapshot(friend, dm)).messages[0];
+    const path = `/api/files/${message.id}`;
+    expect(await (await friend.request.get(path)).body()).toEqual(data);
+    expect((await third.request.get(path)).status()).toBe(404);
+    await page.getByLabel("React", { exact: true }).click();
+    await page.getByLabel("React like").click();
+    await expect.poll(async () => (await snapshot(friend, dm)).messages[0].reactions)
+      .toEqual([{ emoji: "like", mine: false, count: 1 }]);
+    await page.request.post("/api/friends", { data: { username: guest.username, action: "request" } });
+    await third.request.post("/api/friends", { data: { username: owner.username, action: "accept" } });
+    const group: number = await (await start([second, thirdId])).json();
+    expect((await snapshot(third, group)).members).toHaveLength(3);
+    expect((await snapshot(third, dm)).active).not.toBe(dm);
+  } finally {
+    await Promise.all([friend.close(), third.close()]);
+  }
+});

@@ -78,6 +78,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/login", s.handle(false, (*request).login))
 	mux.HandleFunc("POST /api/logout", s.handle(true, (*request).logout))
 	mux.HandleFunc("POST /api/profile", s.handle(true, (*request).profile))
+	mux.HandleFunc("POST /api/friends", s.handle(true, (*request).friend))
+	mux.HandleFunc("POST /api/conversations", s.handle(true, (*request).conversation))
 	mux.HandleFunc("GET /api/state", s.handle(true, (*request).state))
 	mux.HandleFunc("GET /api/live", s.handle(true, (*request).live))
 	mux.HandleFunc("POST /api/spaces", s.handle(true, (*request).createSpace))
@@ -88,6 +90,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/channels/{id}/read", s.handle(true, (*request).read))
 	mux.HandleFunc("PATCH /api/messages/{id}", s.handle(true, (*request).edit))
 	mux.HandleFunc("DELETE /api/messages/{id}", s.handle(true, (*request).remove))
+	mux.HandleFunc("POST /api/messages/{id}/react", s.handle(true, (*request).react))
+	mux.HandleFunc("GET /api/files/{id}", s.handle(true, (*request).download))
 	mux.Handle("GET /", http.FileServer(http.Dir("/web")))
 	protected := http.NewCrossOriginProtection().Handler(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -12,6 +12,7 @@ type snapshot struct {
 	Active   int              `json:"active"`
 	Members  []map[string]any `json:"members"`
 	Messages []map[string]any `json:"messages"`
+	Friends  []map[string]any `json:"friends"`
 }
 
 func (q *request) state() (any, error) {
@@ -21,6 +22,13 @@ func (q *request) state() (any, error) {
 		return nil, err
 	}
 	s.Me = me[0]
+	s.Friends, err = q.list(`SELECT u.id,u.display,u.username,u.bio,
+		CASE WHEN f.accepted THEN 'friend' WHEN f.sender=$1 THEN 'sent' ELSE 'received' END AS status
+		FROM friendships f JOIN users u ON u.id IN (f.sender,f.recipient)
+		WHERE $1 IN (f.sender,f.recipient) AND u.id<>$1 ORDER BY u.display`, q.user)
+	if err != nil {
+		return nil, err
+	}
 	s.Spaces, err = q.list(`SELECT s.id,s.name,m.role,
 		CASE WHEN m.role IN ('owner','moderator') THEN s.invite::text ELSE '' END invite
 		FROM spaces s JOIN memberships m ON m.space_id=s.id
@@ -28,7 +36,11 @@ func (q *request) state() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.Channels, err = q.list(`SELECT c.id,c.space_id AS space,c.name,
+	s.Channels, err = q.list(`SELECT c.id,c.space_id AS space,
+		CASE WHEN c.direct_key IS NULL THEN c.name ELSE (
+			SELECT u.display FROM participants p JOIN users u ON p.user_id=u.id
+			WHERE p.channel_id=c.id AND p.user_id<>a.user_id
+		) END AS name,
 		(SELECT count(*) FROM messages m WHERE m.channel_id=c.id AND m.user_id<>a.user_id
 		AND m.id>coalesce(r.last_id,0)) AS unread
 		FROM access a JOIN channels c ON c.id=a.channel_id LEFT JOIN reads r USING(channel_id,user_id)
@@ -70,8 +82,13 @@ func (q *request) state() (any, error) {
 		count = 60
 	}
 	s.Messages, err = q.list(`SELECT * FROM (
-		SELECT m.id,m.user_id AS author,u.display,m.body,m.created,m.edited
+		SELECT m.id,m.user_id AS author,u.display,m.body,m.created,m.edited,f.filename,f.mime,
+		(SELECT coalesce(json_agg(t),'[]') FROM (
+			SELECT emoji,count(*) AS count,bool_or(user_id=$1) AS mine
+			FROM reactions WHERE message_id=m.id GROUP BY emoji ORDER BY emoji
+		) t) AS reactions
 		FROM messages m JOIN users u ON u.id=m.user_id JOIN access a ON a.channel_id=m.channel_id
+		LEFT JOIN attachments f ON f.message_id=m.id
 		WHERE a.user_id=$1 AND m.channel_id=$2 ORDER BY m.id DESC LIMIT $3
 	) recent ORDER BY id`, q.user, s.Active, count)
 	return s, err

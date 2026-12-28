@@ -10,6 +10,9 @@ export interface Member extends Person {
   online: boolean;
   role: Role;
 }
+export interface Friend extends Person {
+  status: "friend" | "sent" | "received";
+}
 export interface Space {
   id: number;
   name: string;
@@ -29,13 +32,18 @@ export interface Message {
   body: string;
   created: string;
   edited: boolean;
+  filename: string | null;
+  mime: string | null;
+  reactions: { emoji: keyof typeof reactions; count: number; mine: boolean }[];
 }
+export const reactions = { like: "\u{1f44d}", love: "\u2764\ufe0f", laugh: "\u{1f602}", party: "\u{1f389}" };
 export interface Snapshot {
   me: Person;
   spaces: Space[];
   channels: Channel[];
   active: number;
   members: Member[];
+  friends: Friend[];
   messages: Message[];
 }
 
@@ -52,8 +60,8 @@ export function errorMessage(error: unknown) {
 export async function api<T = boolean>(path: string, body?: object, method = body ? "POST" : "GET"): Promise<T> {
   const response = await fetch(`/api/${path}`, {
     method,
-    headers: body ? { "Content-Type": "application/json" } : {},
-    body: body ? JSON.stringify(body) : undefined,
+    headers: body && !(body instanceof FormData) ? { "Content-Type": "application/json" } : {},
+    body: body instanceof FormData ? body : JSON.stringify(body),
   });
   if (!response.ok) {
     const message = response.headers.get("Content-Type")?.includes("application/json")

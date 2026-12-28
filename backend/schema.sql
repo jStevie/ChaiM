@@ -33,6 +33,14 @@ CREATE TABLE IF NOT EXISTS participants (
     user_id integer REFERENCES users,
     PRIMARY KEY (channel_id,user_id)
 );
+CREATE TABLE IF NOT EXISTS friendships (
+    sender integer NOT NULL REFERENCES users,
+    recipient integer NOT NULL REFERENCES users,
+    accepted boolean NOT NULL DEFAULT false,
+    CHECK (sender <> recipient)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS friend_pair ON friendships
+    (least(sender,recipient), greatest(sender,recipient));
 
 -- Both history and live updates use the same membership boundary.
 CREATE OR REPLACE VIEW access AS
@@ -50,6 +58,18 @@ CREATE TABLE IF NOT EXISTS messages (
     edited boolean NOT NULL DEFAULT false
 );
 CREATE INDEX IF NOT EXISTS channel_history ON messages (channel_id,id DESC);
+CREATE TABLE IF NOT EXISTS attachments (
+    message_id integer PRIMARY KEY REFERENCES messages ON DELETE CASCADE,
+    filename text NOT NULL,
+    mime text NOT NULL,
+    content bytea NOT NULL
+);
+CREATE TABLE IF NOT EXISTS reactions (
+    message_id integer REFERENCES messages ON DELETE CASCADE,
+    user_id integer REFERENCES users,
+    emoji text NOT NULL,
+    PRIMARY KEY (message_id,user_id,emoji)
+);
 CREATE TABLE IF NOT EXISTS reads (
     channel_id integer REFERENCES channels,
     user_id integer REFERENCES users,
