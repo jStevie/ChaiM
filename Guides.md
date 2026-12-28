@@ -1,207 +1,348 @@
-<div align="center">
-<h1>
-  Stoat Self-Hosted
-  
-  [![Stars](https://img.shields.io/github/stars/stoatchat/self-hosted?style=flat-square&logoColor=white)](https://github.com/stoatchat/self-hosted/stargazers)
-  [![Forks](https://img.shields.io/github/forks/stoatchat/self-hosted?style=flat-square&logoColor=white)](https://github.com/stoatchat/self-hosted/network/members)
-  [![Pull Requests](https://img.shields.io/github/issues-pr/stoatchat/self-hosted?style=flat-square&logoColor=white)](https://github.com/stoatchat/self-hosted/pulls)
-  [![Issues](https://img.shields.io/github/issues/stoatchat/self-hosted?style=flat-square&logoColor=white)](https://github.com/stoatchat/self-hosted/issues)
-  [![Contributors](https://img.shields.io/github/contributors/stoatchat/self-hosted?style=flat-square&logoColor=white)](https://github.com/stoatchat/self-hosted/graphs/contributors)
-  [![License](https://img.shields.io/github/license/stoatchat/self-hosted?style=flat-square&logoColor=white)](https://github.com/stoatchat/self-hosted/blob/main/LICENSE)
-</h1>
-Self-hosting Stoat Guides
-</div>
-<br/>
+# ChaiM guides
 
-Below are guides provided by the core team and by the community. Contributions to guides are welcome!
+Practical guides for running and checking the current ChaiM application.
+ChaiM is an independent React, TypeScript and Go chat app that grew from the
+[original Stoat self-hosted fork](https://github.com/stoatchat/self-hosted).
+The old Stoat deployment files are historical material; they are not ChaiM
+setup instructions.
 
-## Table of Contents
+Start with the [project overview](README.md), the
+[complete setup guide](TESTING_INSTRUCTIONS.md), the
+[project map](PROJECT_MAP.md) and the [numbered screen map](COMPONENT_MAP.md).
 
-- [Placing Stoat Behind Other Reverse Proxies](#placing-stoat-behind-other-reverse-proxies)
-  - [NGINX](#nginx)
-- [Making Your Instance Invite-only](#making-your-instance-invite-only)
-- [Enabling the Gif Picker](#enabling-the-gif-picker)
-- [Custom Assets](#custom-assets)
+## Contents
 
-## Placing Stoat Behind Other Reverse Proxies
+- [Start a normal installation](#start-a-normal-installation)
+- [Try ChaiM without Operator setup](#try-chaim-without-operator-setup)
+- [Choose a chat experience](#choose-a-chat-experience)
+- [Control who can enter](#control-who-can-enter)
+- [Manage Communities, channels and private chat](#manage-communities-channels-and-private-chat)
+- [Use calls and local GIFs](#use-calls-and-local-gifs)
+- [Delegate access without causing lockout](#delegate-access-without-causing-lockout)
+- [Choose and protect a database](#choose-and-protect-a-database)
+- [Back up, move or restore chat data](#back-up-move-or-restore-chat-data)
+- [Put ChaiM behind a reverse proxy](#put-chaim-behind-a-reverse-proxy)
+- [Customize ChaiM](#customize-chaim)
 
-Stoat self host is configured to use a built-in Caddy proxy by default; however, it works with other reverse proxies as well. Below are guides on putting Stoat self host behind different reverse proxies. If there is a reverse proxy that you'd like to use that is not documented, feel free to open a PR for adding a guide for that reverse proxy here.
+## Start a normal installation
 
->[!WARNING]
-> It is strongly recommended if you do not know how to manage a reverse proxy already that you leave Stoat to be hosted by the built-in Caddy proxy. These guides are supplemental, and will not cover every step or every use case.
+Requirements: Windows PowerShell and Docker Desktop with Linux containers.
+From the repository root:
 
->[!NOTE]
-> If you plan on using a reverse proxy other than the built in proxy, you will need to enter `y` during the configuration process when it asks if you'd like to place Stoat behind another reverse proxy. This will expose the Caddy container on port 8880 by default and you can reverse proxy to <http://localhost:8880>. If you'd like to change what port the Caddy container listens on, you can change it in the `compose.overrides.yml` file.
-
-Assumptions made by these guides:
-- The domain name for your Stoat self host is `your.domain`
-- Your Caddy is configured to run on port 8880
-
-### NGINX
-
-Configuring Stoat self host behind NGINX involves configuring the websocket routes. All other steps for configuring NGINX are the same as any other service. These instructions assume you are using an NGINX installed via apt on a Debian based server. Most of the instructions here should apply to a docker container install as well. Other configurations are left as an exercise for the reader.
-
-#### Install NGINX and Certbot
-
-```bash
-sudo apt update && sudo apt install nginx certbot python3-certbot-nginx
+```powershell
+$env:Path = "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin;$env:Path"
+docker compose -f infrastructure\compose.yml up -d --build --wait
 ```
 
-#### Add a site file to sites-available
+Always use `-f infrastructure\compose.yml`. The root `compose.yml` starts the
+old Stoat stack, not ChaiM.
 
-Create a configuration file somewhere for Stoat and open it, you can do it at `/etc/nginx/sites-available`.
+A fresh ChaiM installation needs no `.env` file and uses SQLite. The Operator
+who controls the Docker host must authorize the private first-run wizard:
 
-```bash
-sudo micro /etc/nginx/sites-available/your.domain
+```powershell
+docker compose -f infrastructure\compose.yml exec app /chaim authorize
 ```
 
-Configure your domain, below is a configuration that should work out of the box (after using certbot.) Ensure that websocket support is enabled for the `/ws` and `/livekit` routes.
+Keep the printed setup code private. Within ten minutes, open
+[local ChaiM](http://127.0.0.1:3210), enter the code, create the first ChaiM
+Admin and review the starting settings. The first Admin owns ChaiM Commons.
+Public entry remains closed until setup succeeds. The setup code expires and
+cannot reopen setup after initialization.
 
-```
-server {
-    server_name your.domain;
+Stop the application without deleting its private data:
 
-    listen 80;
-    listen [::]80;
-
-    location / {
-        proxy_pass http://localhost:8880;
-        proxy_set_header Host $server_name;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-
-    location /ws {
-        proxy_pass http://localhost:8880;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_set_header Host $server_name;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-
-    location /livekit {
-        allow all;
-        proxy_pass http://localhost:8880;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_set_header Host $server_name;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-}
+```powershell
+docker compose -f infrastructure\compose.yml stop
 ```
 
-#### Enable the site
+Do not remove the `local-chat` volume or its installation controls unless you
+deliberately intend to erase that installation. Do not start or modify Stoat
+services when working on ChaiM.
 
-If you chose a different file name, make sure this reflects that.
+## Try ChaiM without Operator setup
 
-```bash
-sudo ln -s /etc/nginx/sites-available/your.domain /etc/nginx/sites-enabled/your.domain
+Use the isolated test configuration for a quick hands-on installation. Do not
+use it for real accounts or private conversations.
+
+```powershell
+$env:Path = "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin;$env:Path"
+$check = @("compose", "--env-file", ".env.example", "-p", "chaim-check",
+           "-f", "infrastructure\compose.yml", "-f", "infrastructure\compose.test.yml")
+docker @check run --rm --build --service-ports app --test-mode
 ```
 
-#### Test the new configuration
+Open [test ChaiM](http://127.0.0.1:33210) and use the public test accounts
+documented in [Quick test mode](TESTING_INSTRUCTIONS.md#quick-test-mode).
+Both accounts start in `#general`; only `test_admin` can open Global Settings.
 
-```bash
-sudo nginx -t
+Leave the command window open while testing. Press `Ctrl+C`, then remove the
+other temporary test services:
+
+```powershell
+docker @check down
 ```
 
-If there are any errors, address them.
+The flag refuses an existing installation or an external database profile.
+Without `--test-mode`, a fresh installation still requires Operator setup.
 
-#### Restart NGINX
+## Choose a chat experience
 
-```bash
-sudo service nginx restart
+Sign in as a ChaiM Admin and open **Global Settings** above the profile area.
+On mobile, open navigation first. Presets are editable starting points, not
+permanent modes.
+
+| Preset | What people see |
+| --- | --- |
+| **Classic** | Account-based entry, ChaiM Commons, Communities, Friends and private groups. |
+| **IRC** | Guest nicknames, top-level channels, slash commands and nickname conversations. |
+| **Mixed** | Guest channels together with registered accounts, Communities and social features. |
+
+Choose a preset or individual switches, select **Review changes**, read the
+effects and choose **Apply changes**. If another Admin saved a new revision,
+reload the settings before reviewing again. Settings changes apply live; there
+is no application restart.
+
+Common choices include:
+
+- **Accounts:** guest access, registration, nickname changes and recovery.
+- **Communities:** navigation, Commons enrollment, invitations, creation,
+  roles, bans and restoration.
+- **Channels & messages:** top-level channels, history, slash commands,
+  uploads, GIFs and reactions.
+- **Social:** Friends, direct messages, offline delivery and private groups.
+- **Calls:** voice, camera and screen sharing.
+- **Appearance:** display names, grouped members, themes, alerts, emoji and
+  searching loaded messages.
+
+Turning off guest entry requires separate confirmation because active guest
+sessions and calls end immediately. Hiding a private conversation type does
+not publish, transfer or delete its existing history and files.
+
+## Control who can enter
+
+ChaiM does not currently have a single invite-code switch for installation
+registration. Combine the available settings to control entry:
+
+- Turn off **Allow guest entry** to require registered accounts.
+- Turn off **Allow public registration** after everyone expected has an
+  account.
+- Keep sign-in available. Disabling registration does not remove existing
+  accounts.
+- If another person must join later, enable registration temporarily, have
+  them create and verify their account, then turn it off again.
+
+Use Community invitation codes for Community membership. Community invitations
+do not create an installation account by themselves. A registered account is
+still required for Classic-style access.
+
+To keep one top-level channel private, do not use the public registration
+switch as a substitute for channel or conversation permissions. Use
+account-only Community channels or a named private group when appropriate.
+
+## Manage Communities, channels and private chat
+
+ChaiM distinguishes several conversation types:
+
+- A **top-level channel** is IRC-style, can be temporary and can be registered
+  by its owner.
+- A **Community channel** persists inside its Community and inherits Community
+  membership.
+- A **direct conversation** has exactly two original participants.
+- A **named private group** has explicit registered-account membership.
+
+A top-level `#general` and the `#general` in ChaiM Commons are unrelated.
+Unregistered top-level channels disappear when their last member leaves.
+Registered owners can retain channel settings and optionally keep history.
+
+With slash commands enabled, `/help` lists the current commands. Never type a
+password in a normal message. Identity commands open password forms.
+
+Community Owners and Moderators control membership within that Community only.
+Those roles do not automatically grant installation-wide Global Settings
+access. Friends-only direct messages and group invitations remain independent
+requirements even if the Friends interface is later hidden.
+
+## Use calls and local GIFs
+
+Calls are individually configurable. Voice can be enabled while camera and
+screen sharing remain off. Camera and microphone start off for each call.
+Changes to call permissions affect active calls, not just the visible buttons.
+
+To allow local GIF uploads:
+
+1. Open **Global Settings > Features > Channels & messages**.
+2. Enable **Upload local GIFs**.
+3. Save and review the change.
+
+ChaiM validates GIF file content. There is no online GIF-provider setting.
+Uploads other than GIFs have their own switch.
+
+The call service uses LiveKit, Redis still handles ordinary live updates, and
+the Go application issues the call token and checks membership. The current
+Compose configuration is local and has not been verified for public
+Internet calls.
+
+## Delegate access without causing lockout
+
+Global Settings has six chat sections plus **Cache**, **Export** and **Backup**.
+A ChaiM Admin can grant those sections independently under **Permissions**.
+
+1. Enter a registered nickname.
+2. Select the sections to grant.
+3. Confirm replacement of the account's current access.
+4. Save section access.
+
+Clear all sections to revoke delegated access. A Section Manager cannot grant
+sections to anyone else. Backup access permits creating a backup, not
+downloading or restoring it. Only a ChaiM Admin can switch the primary,
+disable SQLite or restore.
+
+Staff, Community and channel roles do not imply Global Settings permission.
+Only the ChaiM Operator can appoint another Admin or perform private recovery.
+The Operator commands are local Unix-socket commands:
+
+```powershell
+docker compose -f infrastructure\compose.yml exec app /chaim staff helper
+docker compose -f infrastructure\compose.yml exec app /chaim appoint new_admin
+docker compose -f infrastructure\compose.yml exec app /chaim recover admin_name
 ```
 
-#### Test that you can reach the service
+After appointing an Admin, have that account sign out and sign back in before
+retiring the previous Admin. When transferring ChaiM Commons ownership,
+include another verified Admin as the final argument:
 
-Open `http://your.domain` in your browser. You should land on the login page. Don't login yet, as you need to enable SSL.
-
-#### Run Certbot
-
-Certbot configuration is not covered by this guide. Please view Certbot documentation for nginx. After running Certbot, your domain should be set up to accept traffic on https and port 443.
-
-#### Test connection
-
-You should now be able to connect to `https://your.domain` in the browser and be able to use the site. To ensure proper configuration, test voice chat and notification support.
-
-## Making Your Instance Invite-only
-
-Add the following section to your `Revolt.toml` file:
-```toml
-[api.registration]
-# Whether an invite should be required for registration
-# See https://github.com/stoatchat/self-hosted#making-your-instance-invite-only
-invite_only = true
+```powershell
+docker compose -f infrastructure\compose.yml exec app /chaim retire old_admin new_admin
+docker compose -f infrastructure\compose.yml exec app /chaim disable account_name
+docker compose -f infrastructure\compose.yml exec app /chaim enable account_name
 ```
 
-Create an invite:
+ChaiM refuses changes that would leave no working Admin. Recovery resets an
+appointed Admin's password and ends active sessions and calls; it does not
+reopen public setup. Deliver the printed password privately.
 
-```bash
-# drop into mongo shell
-docker compose exec database mongosh
+## Choose and protect a database
 
-# create the invite
-use revolt
-db.account_invites.insertOne({ _id: "enter_an_invite_code_here" })
+SQLite is the default primary. A local installation can continue without
+Supabase or other remote credentials. PostgreSQL, Supabase and compatible
+managed providers are optional.
+
+In PostgreSQL mode, Go connects only with the restricted `chaim_app` role.
+Never put a PostgreSQL administrator URI or Supabase service-role key in
+ChaiM. A fresh, empty destination must be prepared separately before the app
+can use it.
+
+Connection variables belong in the ignored root `.env`, not in source or chat.
+Start from [.env.example](.env.example). Available profiles include:
+
+- `DATABASE_URL` for export only.
+- `CHAIM_SUPABASE_URL`.
+- `CHAIM_LOCAL_URL`.
+- `CHAIM_POSTGRES_URL`.
+- `CHAIM_AZURE_URL`.
+- `CHAIM_AWS_URL`.
+- `CHAIM_GOOGLE_URL`.
+
+In **Global Settings > Storage**, SQLite-primary installations can select a
+prepared destination for protected, one-way export. Export mirrors changes and
+deletions, retries ordinary outages and stops on an ownership or independent
+change conflict. It is not a backup and it is not two-way synchronization.
+
+With a PostgreSQL primary, writes pause during a connection outage rather than
+silently creating another history. Optional disposable SQLite caches can
+hold a small, short-lived copy of the directory and recent messages. They
+check PostgreSQL permissions and freshness and never authorize offline access.
+
+Follow [Optional PostgreSQL connections](TESTING_INSTRUCTIONS.md#optional-postgresql-connections)
+for preparation. Never run [schema.sql](backend/schema.sql) against an active
+or historical database. It is initial schema for a new, empty destination.
+
+## Back up, move or restore chat data
+
+A ChaiM Admin can use **Global Settings > Storage** to create a private
+on-demand backup. The checksum, recovery point and operation status appear in
+the interface. A backup includes chat data and attachment bodies but excludes
+sessions, infrastructure credentials and installation authority.
+
+Backups are private and checksummed, not encrypted. There is no schedule,
+pruning, unrestricted browser download or automatic off-host copy. Protect
+the `local-chat` volume and keep a separate disaster-recovery copy.
+
+Switching the primary prepares a separate destination and verifies counts,
+relationships, Admin access and attachment integrity. It retains the previous
+store and ends active calls at cutover. Restore signs everyone out and returns
+the chat to the selected recovery point. Newer chat is not present in an
+older restore point.
+
+Before moving or restoring:
+
+1. Create and verify a fresh backup.
+2. Choose a separate prepared destination, never an active stale copy.
+3. Re-enter your Admin password and type `SWITCH` or `RESTORE`.
+4. Wait for verification and completion.
+5. Sign in again and reconfigure export and caches explicitly.
+
+Follow [Backup, move and restore](TESTING_INSTRUCTIONS.md#backup-move-and-restore)
+for the full safeguards. Database backups do not replace the private
+installation control file, Admin appointments or Operator authority.
+
+## Put ChaiM behind a reverse proxy
+
+The supplied Compose file deliberately binds ChaiM to `127.0.0.1`; it is not
+a complete production web-hosting configuration.
+
+ChaiM uses separate endpoints and ports:
+
+| Traffic | Default local endpoint | Requirement |
+| --- | --- | --- |
+| HTTP, API and live-update WebSocket | `127.0.0.1:3210` | Proxy normal requests and keep WebSocket upgrades on `/api/live`. |
+| Authenticated LiveKit signaling proxy | `127.0.0.1:17880` | Proxy WebSocket upgrades for `/api/media/{channel}/...` separately. |
+| LiveKit TCP media | `127.0.0.1:17881` | Must be reachable through TCP transport; it is not ordinary HTTP. |
+
+The browser derives the signaling port returned by the application. The
+Go application checks the request origin and expected HTTP port, and the
+current proxy behavior has not been verified through a remote network.
+Changing only an NGINX `location` is therefore not a complete deployment.
+
+Before exposing ChaiM through a proxy, use a staging installation and verify:
+
+- HTTPS for the main application and live-update WebSocket.
+- HTTPS/WSS on the signaling port.
+- TCP media forwarding on the LiveKit TCP port.
+- Correct public host and origin values.
+- Session cookies, reconnects and reconnect authorization.
+- Calls after opening on a second device or network.
+- Disabled guest, Community membership, ban and friendship rules.
+- Firewall rules, rate protection and a way to keep Operator controls private.
+- A separate host and control-volume backup.
+
+Do not expose open guest access to the public Internet until those checks are
+complete. ChaiM is still a local-development implementation; production
+reverse-proxy automation, public HTTPS and remote-network call verification
+are known gaps.
+
+## Customize ChaiM
+
+ChaiM's browser interface is built from the TypeScript and React files under
+[frontend/src](frontend/src). Appearance switches live in **Global Settings**
+and personal themes and desktop alerts live in **My Settings**.
+
+There is no supported custom-assets submodule or separate desktop client. The
+ChaiM browser interface is the supported client. For development-only changes,
+run:
+
+```powershell
+npm.cmd --prefix frontend run typecheck
+npm.cmd --prefix frontend run build
 ```
 
-## Enabling the Gif Picker
+Use the isolated test instructions for work that creates accounts or messages:
 
-To enable the gif picker, you must create a Gifbox account and create an api key. Go to [gifbox.me](https://gifbox.me) and make an account. After creating an account and logging in, go to your account settings page by clicking your email in the top right. On your settings page, create an api key. Copy the api key and put it on the bottom of your secrets.env file like so:
-
-```bash
-
-REVOLT__API__SECURITY__TENOR_KEY='<yourapikey>'
+```powershell
+$env:CHAIM_TEST_URL = "http://127.0.0.1:33210"
 ```
 
-Restart the stoat-gifbox service by running `docker compose down gifbox && docker compose up -d gifbox`.
-
-The gifpicker should now work.
-
-## Connecting with Official Clients
-
-> [!TIP]
-> Some unofficial clients support self-hosted instances. You can see a list of unofficial clients at [awesome-stoat](https://github.com/stoatchat/awesome-stoat). Unless stated, these are not officially endorsed. Proceed at your own risk.
-
-Currently, most clients do not support self-hosted instances that well. Herein are guides to connecting with each of the official apps that support self-hosted instances:
-
-### Stoat Desktop App
-
-The Stoat Desktop App supports self-hosted instances. To configure the app for self-hosted, you must launch the app with the `--force-server=https://your.domain` command line flag. You cannot have multiple clients running, as launching the app while another copy is running will result in nothing happening.
-
-## Custom Assets
-
-> [!IMPORTANT]
-> Custom assets are not yet supported in self-hosted Stoat. This guide will prepare you for when custom assets are officially supported.
-
-### Setup
-
-First, ensure the assets directory is populated and configured.
-
-```bash
-git -c submodule."assets".update=checkout submodule update --init assets
-```
-
-### Forking the Whitelabel Assets
-
-The easiest way to configure custom assets is by forking the whitelabel asset repository and uploading your own assets. The fork can be private or public. The whitelabel assets repository can be found at https://github.com/stoatchat/whitelabel-assets.
-
-### Setting Up the Submodule
-
-Once you have forked the whitelabel assets and uploaded your assets, you must set up the assets submodule with your custom fork. If your fork is private, you may need to setup access to your fork. This is not covered by this guide.
-
-```bash
-cd assets
-git remote add custom https://github.com/your-custom/whitelabel-assets
-git fetch custom
-git checkout custom/main
-```
-
-The repository is configured to never overwrite your custom assets url; however, sometimes we may add additional assets to the whitelabel assets repository. All assets are required to run for-web, so you will need to keep track of these additional assets on your fork.
+Never point those browser tests at the personal app, a Supabase project or a
+hosted database. See [Isolated automated testing](TESTING_INSTRUCTIONS.md#isolated-automated-testing)
+for the complete guard and cleanup workflow.
