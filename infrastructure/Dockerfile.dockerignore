@@ -1,0 +1,11 @@
+**
+!frontend/src/
+!frontend/src/**
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/tsconfig.json
+!frontend/next.config.ts
+!backend/*.go
+!backend/*.sql
+!backend/go.mod
+!backend/go.sum

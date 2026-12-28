@@ -1,0 +1,160 @@
+:root {
+  --bg: #fff;
+  --panel: #f5f8f7;
+  --ink: #172e30;
+  --muted: #56686c;
+  --line: #dee7e5;
+  --accent: #116c60;
+  --tint: #d9f1e8;
+  --rail: #123f40;
+  --danger: #ad3737;
+  font: 15px/1.5 "Inter Variable", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p { margin: 0; }
+h1, h2 { font-size: 1.14rem; letter-spacing: -.03em; line-height: 1.3; }
+h3, .eyebrow { font-size: .73rem; text-transform: uppercase; color: var(--muted); letter-spacing: .1em; font-weight: 700; }
+p, small, time { color: var(--muted); }
+time, small { font-size: .8rem; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  background: none; border: 0; border-radius: 10px; padding: 8px 10px; font-weight: 550; cursor: pointer;
+}
+button:hover { background: var(--line); }
+button:disabled { cursor: not-allowed; opacity: .55; }
+button svg, .bar svg { width: 19px; height: 19px; flex: none; }
+:focus-visible { outline: 3px solid #df9032; outline-offset: 2px; }
+input, textarea, select {
+  display: block; width: 100%; background: var(--bg); border: 1px solid var(--line);
+  padding: 12px; border-radius: 10px; font-weight: 400; resize: vertical;
+}
+label { display: grid; gap: 6px; font-weight: 600; font-size: .93rem; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
+.primary { padding: 12px 16px; color: white; background: #116c60; font-weight: 650; }
+.primary:hover { background: #10564e; }
+.link { color: var(--accent); padding: 6px; }
+.icon { color: var(--muted); padding: 8px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.stack { display: grid; gap: 16px; margin: 20px 0 0; }
+.center { display: grid; place-items: center; min-height: 80dvh; }
+.error { color: var(--danger); padding: 8px; }
+dialog {
+  color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 20px;
+  width: min(400px, 92vw); padding: 24px; overflow-wrap: anywhere; box-shadow: 0 30px 100px #092b3433;
+}
+dialog::backdrop { background: #051c2466; }
+dialog h2 { font-size: 1.35rem; }
+dialog p { margin-top: 10px; }
+.entry { display: grid; grid-template-columns: 1fr 1fr; min-height: 100dvh; }
+.welcome {
+  position: relative; background: var(--rail); color: #fff; overflow: hidden;
+  padding: 7vh 6vw 32vh; display: flex; flex-direction: column; justify-content: space-between; gap: 70px;
+}
+.brand { font-size: 1.6rem; letter-spacing: -.06em; font-weight: 750; display: flex; align-items: center; gap: 10px; }
+.welcome .eyebrow, .brand, .logo { color: #acf1cf; }
+.welcome h1 { font-size: clamp(2.8rem, 5vw, 6rem); line-height: 1.05; letter-spacing: -.065em; margin: 20px 0; }
+.welcome h1 span { color: #ffc674; }
+.welcome p { font-size: 1.15rem; color: #d3e8df; max-width: 360px; }
+.hills { position: absolute; bottom: 0; left: 0; width: 100%; height: 34vh; }
+.account { display: grid; place-items: center; padding: 32px; }
+.account > div { width: min(100%,370px); }
+.account h2 { font-size: 2rem; letter-spacing: -.05em; margin: 12px 0 6px; }
+.account .stack { margin: 32px 0 18px; gap: 20px; }
+.account .eyebrow { color: var(--accent); }
+.workspace, .navigation { display: flex; height: 100dvh; overflow: hidden; }
+.navigation, .member-panel { flex: none; }
+.rail {
+  display: flex; align-items: center; flex-direction: column; gap: 14px;
+  width: 76px; background: var(--rail); overflow-y: auto; padding: 15px 0;
+}
+.logo { margin-bottom: 8px; }
+.rail > button {
+  position: relative; color: white; width: 46px; height: 46px; flex-shrink: 0;
+  border-radius: 16px; background: #ffffff18; font-weight: 700;
+}
+.rail > button[aria-current=true], .rail > button:hover { background: #acf1cf; color: var(--rail); }
+.dot { position: absolute; top: 0; right: 0; width: 10px; height: 10px; border-radius: 100%; background: #ffb868; }
+.sidebar, .members {
+  width: 242px; display: flex; flex-direction: column; background: var(--panel);
+  border-right: 1px solid var(--line); height: 100%;
+}
+.bar {
+  display: flex; align-items: center; gap: 9px; padding: 0 18px;
+  border-bottom: 1px solid var(--line); min-height: 68px;
+}
+.bar h1, .bar h2, .channel span, .profile strong, .people button span:nth-child(2) {
+  flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left;
+}
+.channels, .people { flex: 1; overflow-y: auto; padding: 16px 12px; }
+.channels h3, .people h3 { padding: 12px 10px; }
+.channels .link { margin-top: 18px; font-size: .88rem; }
+.channels small { display: block; overflow-wrap: anywhere; }
+.channel { width: 100%; margin-bottom: 3px; color: var(--muted); gap: 10px; }
+.channel[aria-current=true] { background: var(--tint); color: var(--accent); font-weight: 680; }
+.channel b { background: #116c60; color: white; border-radius: 12px; font-size: .75rem; padding: 0 6px; }
+.profile { display: flex; align-items: center; padding: 15px; gap: 10px; border-top: 1px solid var(--line); }
+.profile > div { flex: 1; min-width: 0; }
+.profile strong { display: block; }
+.avatar, .symbol {
+  display: inline-grid; place-items: center; flex: none; width: 38px; height: 38px;
+  border-radius: 50%; font-weight: 700; background: var(--tint); color: var(--accent);
+}
+.hue1 { background: #ffe1bd; color: #793a11; }
+.hue2 { background: #d6e6fc; color: #234e88; }
+.hue3 { background: #fbd9de; color: #8b2e49; }
+.hue4 { background: #e7ddfb; color: #5c368b; }
+.members { border: 0; border-left: 1px solid var(--line); width: 228px; }
+.people button { width: 100%; gap: 10px; }
+.people .avatar { width: 32px; height: 32px; font-size: .88rem; }
+.people svg { color: var(--accent); width: 16px; }
+.chat { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.history { flex: 1; overflow: auto; padding: 0 12px; }
+.intro { margin: 36px 12px 20px; padding-bottom: 24px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.intro h2 { font-size: 1.55rem; margin: 12px 0 5px; }
+.symbol { width: 48px; height: 48px; border-radius: 16px; }
+article { display: flex; gap: 12px; padding: 10px 12px; position: relative; border-radius: 10px; }
+article:hover { background: var(--panel); }
+article strong { font-weight: 660; margin-right: 5px; }
+.message { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.body { white-space: pre-wrap; line-height: 1.55; }
+.actions { align-self: flex-start; display: flex; background: var(--bg); }
+.actions svg { width: 15px; height: 15px; }
+@media (hover:hover) {
+  .actions { position: absolute; top: -14px; right: 12px; opacity: 0; border-radius: 10px; border: 1px solid var(--line); }
+  article:hover .actions, .actions:focus-within { opacity: 1; }
+}
+.compose { padding: 14px 22px; }
+.compose > form {
+  display: flex; align-items: center; gap: 6px; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 16px; padding: 8px;
+}
+.compose > form:focus-within { border-color: var(--accent); }
+.compose textarea {
+  padding: 8px; border: 0; outline: none; resize: none; background: transparent;
+  field-sizing: content; min-width: 0; max-height: 140px;
+}
+.compose .primary { padding: 10px; }
+.compose > small { display: block; margin-top: 8px; text-align: right; }
+.mobile { display: none; }
+@media (max-width:1099px) {
+  .member-panel { display: none; }
+  .member-panel.visible { display: block; position: fixed; inset: 0 0 0 auto; z-index: 2; box-shadow: -12px 0 30px #0c27301c; }
+}
+@media (max-width:760px) {
+  .mobile { display: inline-flex; }
+  .navigation { display: none; }
+  .navigation.visible { display: flex; position: fixed; inset: 0; z-index: 3; }
+  .sidebar { flex: 1; min-width: 0; }
+  .bar { padding: 0 8px; min-height: 58px; gap: 4px; }
+  .entry { display: block; }
+  .welcome { padding: 18px 26px; }
+  .welcome > div:nth-child(2), .hills, .compose > small { display: none; }
+  .account { padding: 48px 24px; }
+  .compose { padding: 10px; }
+  .history { padding: 0 4px; }
+  article { gap: 8px; }
+  .actions { flex-direction: column; }
+}

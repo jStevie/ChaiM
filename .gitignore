@@ -10,3 +10,14 @@ livekit.yml
 secrets.env
 stoat.json
 compose.override.yml
+
+# ChaiM
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/next-env.d.ts
+frontend/*.tsbuildinfo
+frontend/test-results/
+frontend/playwright-report/
+backend/chaim
+backend/chaim.exe

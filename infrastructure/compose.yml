@@ -1,0 +1,64 @@
+name: chaim-rebuild
+
+services:
+  init:
+    image: alpine:3.23
+    volumes:
+      - credentials:/keys
+    command:
+      - sh
+      - -ec
+      - |
+        umask 022
+        if [ ! -s /keys/postgres ]; then
+          head -c 36 /dev/urandom | base64 > /keys/postgres
+        fi
+
+  database:
+    image: postgres:17-alpine
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_DB: chaim
+      POSTGRES_PASSWORD_FILE: /keys/postgres
+    volumes:
+      - credentials:/keys:ro
+      - messages:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "chaim"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build:
+      context: ..
+      dockerfile: infrastructure/Dockerfile
+    depends_on:
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - credentials:/keys:ro
+    ports:
+      - "127.0.0.1:3210:3210"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3210/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  credentials:
+  messages:
