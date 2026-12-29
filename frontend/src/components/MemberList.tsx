@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { Shield, X } from "lucide-react";
-import { api, canMessage, type Member, type Snapshot } from "../lib/chat";
-import { ActionForm, Avatar, Modal } from "./Common";
+import { api, canMessage, errorMessage, type Member, type Snapshot } from "../lib/chat";
+import { ActionForm, Avatar, ContextMenu, Modal } from "./Common";
 import type { Navigate } from "./Navigation";
 
 export function MemberList({ state, close, refresh, select }: {
   state: Snapshot; close: () => void; refresh: () => Promise<void>; select: Navigate;
 }) {
   const [selected, setSelected] = useState<number>();
+  const [menu, setMenu] = useState<{ member: Member; x: number; y: number }>();
+  const [menuError, setMenuError] = useState("");
   const person = state.members.find(m => m.id === selected);
   const { flags, me } = state;
   const channel = state.channels.find(c => c.id === state.active);
@@ -15,8 +17,16 @@ export function MemberList({ state, close, refresh, select }: {
   const mayModerate = channel && !channel.community_id && !channel.private_group && !channel.direct &&
     (channel.role === "owner" || me.staff);
   const title = (member: Member) => flags.displayNames ? member.display : member.username;
+  async function runMenu(action: () => Promise<unknown>) {
+    setMenuError("");
+    try { await action(); } catch (cause) { setMenuError(errorMessage(cause)); }
+  }
   function item(member: Member) {
-    return <button key={member.id} onClick={() => setSelected(member.id)}>
+    return <button key={member.id} onClick={() => setSelected(member.id)}
+      onContextMenu={event => {
+        event.preventDefault();
+        setMenu({ member, x: event.clientX, y: event.clientY });
+      }}>
       <Avatar name={title(member)} id={member.id} /><span>{title(member)}</span>
       {member.status && <small>{member.status}</small>}
       {member.role === "owner" && <strong aria-label={`${scope} Owner`}>Owner</strong>}
@@ -32,11 +42,25 @@ export function MemberList({ state, close, refresh, select }: {
     <div className="bar"><h2>{flags.groupMembers ? "Members" : "Here now"} <small>{state.members.length}</small></h2>
       <button className="icon" aria-label="Close members" onClick={close}><X /></button></div>
     <div className="people">
+      {menuError && <p className="error" role="alert">{menuError}</p>}
       {flags.groupMembers ? <>
         <h3>Online</h3>{state.members.filter(m => m.online).map(item)}
         <h3>Offline</h3>{state.members.filter(m => !m.online).map(item)}
       </> : state.members.map(item)}
     </div>
+    {menu && <ContextMenu x={menu.x} y={menu.y} close={() => setMenu(undefined)} actions={[
+      { label: `View ${title(menu.member)}`, run: () => setSelected(menu.member.id) },
+      { label: "Copy nickname", run: () => { void navigator.clipboard.writeText(menu.member.username); } },
+      { label: "Private message", disabled: !canMessage(state, menu.member), run: () => {
+        void runMenu(() => api<number>("private", menu.member.identified && me.identified
+          ? { account: menu.member.primary_nickname }
+          : { nickname: menu.member.username }).then(select));
+      } },
+      { label: "Send friend request", disabled: !flags.friends || !flags.requests || !me.identified ||
+        !menu.member.identified || menu.member.id === me.id || state.friends.some(f => f.id === menu.member.id), run: () => {
+          void runMenu(() => api("friends", { nickname: menu.member.primary_nickname, action: "request" }).then(refresh));
+        } },
+    ]} />}
     {person && <Modal title={title(person)} close={() => setSelected(undefined)}>
       <p>{person.identified
         ? `Identified as ${person.primary_nickname ?? person.username}`

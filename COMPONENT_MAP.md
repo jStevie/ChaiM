@@ -10,11 +10,11 @@ use the menu for navigation or the people button for 06.
 
 ```text
 +----+--------------------+--------------------------+---------+
-| 01 | 02 Channel Sidebar | 03 Channel Header        | 06      |
-|    | Communities        | 10 Call (when joined)    | Member  |
-|    | 09 Friends         +--------------------------+ List    |
-|    | Channels           | 04 Message History       |         |
-|    | Private chats      |                          |         |
+| 01 | 02 Conversation    | 03 Channel Header        | 06      |
+|Home| Sidebar            | 10 Call (when joined)    | Member/ |
+| +  | Home: Friends,     +--------------------------+ Search/ |
+|User| Saved Notes, DMs   | 04 Message History       | Pins    |
+|    | Community: channels|                          | Panel   |
 |    | 12 Global Settings +--------------------------+         |
 |    | 07 Profile / 11    | 05 Message Composer      |         |
 +----+--------------------+--------------------------+---------+
@@ -24,17 +24,17 @@ use the menu for navigation or the people button for 06.
 
 | Number and name | What to point at | Easy to confuse with |
 | --- | --- | --- |
-| **01 Communities** | Community shortcuts with unread or mention counts, create/join by invitation, Community settings, invitation codes, new channels and restoring banned members | Top-level channels in 02; Community is the new name for a server |
-| **02 Channel Sidebar** | Channels by Community, top-level channels, private chats, unread counts and red `@` mention counts, join/create by name, channel settings and listed-channel browser | The active channel shown in 03 |
-| **03 Channel Header** | Current conversation, call, loaded-message search, pinned-message list and member-list buttons | Channel list in 02 |
+| **01 Communities** | Home first, your profile/status control directly below it, then Community shortcuts with unread or mention counts, create/join and discovery | Home's Friends and Saved Notes in 02; Community is the new name for a server |
+| **02 Conversation Sidebar** | Home shows Friends, Saved Notes and private conversations. A selected Community shows its own channels and settings. Top-level channels remain available when applicable | The active channel shown in 03 |
+| **03 Channel Header** | Current conversation, call, loaded-message search and pinned-message/member-panel controls; search and pins attach beside the chat | Channel list in 02 |
 | **04 Message History** | Posted messages, author names, identity labels, timestamps, replies, highlighted mentions, text formatting, Pinned labels, reactions or attachments, and the Reply and Pin actions | The draft in 05 |
 | **05 Message Composer** | Where you type messages and IRC-style slash commands | Messages already sent in 04 |
 | **06 Member List** | Grouped or ungrouped people, identity cards, private messages, friend requests, roles and Community bans | Community Owner/Moderator powers cover one Community; Channel Owner/Moderator powers cover one channel |
-| **07 My Profile** | Your current nickname, connection status and account settings | Other people in 06 |
+| **07 My Profile** | Rail status/profile control plus the lower sidebar account control | Other people in 06 |
 | **08 Account** | Sign in, register, recover a nickname or enter as a guest | First-run setup in 13 |
 | **09 Friends** | Send, accept, cancel or remove requests, message accounts or nicknames and create named private groups. May say **New conversation** when Friends is off | Existing private chats in 02 |
 | **10 Call Panel** | Microphone, camera, screen sharing and hang-up controls | The phone button in 03 that starts a call |
-| **11 My Settings** | Gear beside your profile: account, nicknames, theme, alerts and sign-out | Installation-wide changes in 12 |
+| **11 My Settings** | User, Client, Bots, Feedback and Advanced destinations in a vertical settings layout | Installation-wide changes in 12 and Community settings in 02 |
 | **12 Global Settings** | Above 07 for ChaiM Admins and Section Managers. Features, editable presets, review, permissions, storage and recent activity as authorized | Staff and moderation roles alone don't open this menu |
 | **13 First-run setup** | One-use Operator code, first ChaiM Admin, Commons ownership and defaults | Normal sign-in in 08 |
 | **14 Home** | Home/Friends-style landing, Saved Notes and shortcuts back to direct, group and Community conversations | A channel conversation in 03-05 |
@@ -65,8 +65,8 @@ passwords are not sent as chat messages.
 | Number | React source | Styling to check first |
 | --- | --- | --- |
 | 01 | [Communities](frontend/src/components/Communities.tsx) and [Navigation](frontend/src/components/Navigation.tsx) | `.community-rail`, `.rail-home`, `.rail-profile`, `.community-heading` |
-| 02 | [ChannelSidebar](frontend/src/components/Navigation.tsx) | `.sidebar`, `.channels`, `.channel` |
-| 03 | [ChatHeader](frontend/src/components/ChatHeader.tsx) | `.chat > .bar`, `.pin-entry` |
+| 02 | [ChannelSidebar](frontend/src/components/Navigation.tsx) and [Friends](frontend/src/components/Friends.tsx) | `.sidebar`, `.channels`, `.channel`, `.sidebar-home-row` |
+| 03 | [ChatHeader](frontend/src/components/ChatHeader.tsx) | `.chat > .bar`, `.utility-panel`, `.pin-entry` |
 | 04 | [MessageHistory](frontend/src/components/MessageHistory.tsx) and [message formatting](frontend/src/components/Formatted.tsx) | `.history`, `.message`, `.actions`, `.body`, `.mention`, `.reply-quote`, `.pinned` |
 | 05, 05A-G | [MessageComposer](frontend/src/components/MessageComposer.tsx) | `.compose`, `.compose textarea`, `.replying` |
 | 06 | [MemberList](frontend/src/components/MemberList.tsx) | `.members`, `.people` |
@@ -76,7 +76,7 @@ passwords are not sent as chat messages.
 | 10 | [CallPanel](frontend/src/components/CallPanel.tsx) | `.call`, `.streams` |
 | 12 | [GlobalSettings](frontend/src/components/GlobalSettings.tsx) and [entry button](frontend/src/components/Navigation.tsx) | `.global-entry`, `.global-settings`, `.settings-group` |
 | 13 | [Setup](frontend/src/components/Setup.tsx) | `.setup`, `.entry`, `.account` |
-| 14 | [Home](frontend/src/components/Home.tsx) | `.home-view`, `.home-grid`, `.home-entry` |
+| 14 | [Home](frontend/src/components/Home.tsx) | `.home-view`, `.home-content`, `.home-entry` |
 
 [The page](frontend/src/app/page.tsx) puts the parts together.
 [Colors and layout](frontend/src/app/globals.css) and

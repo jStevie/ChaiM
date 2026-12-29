@@ -77,7 +77,7 @@ export function useChat() {
   const themes = state?.flags.themes;
   useEffect(() => {
     if (!user) return;
-    document.documentElement.dataset.theme = themes ? localStorage.getItem(`theme:${user}`) ?? "light" : "light";
+    document.documentElement.dataset.theme = themes ? localStorage.getItem(`theme:${user}`) ?? "dark" : "dark";
     return () => { delete document.documentElement.dataset.theme; };
   }, [user, themes]);
 

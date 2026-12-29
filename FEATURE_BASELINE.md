@@ -17,6 +17,68 @@ original fork deployed.
 - Update a feature's status in the same change that adds, alters or removes it.
 - **Missing** items are planned work. Don't describe ChaiM as feature-complete
   while any remain.
+- Stoat parity includes look, feel and interaction behavior, not only feature
+  names. Interface work is compared with the **Stoat UX profile** below.
+
+## Stoat UX profile
+
+Stoat is a dense, familiar community chat application, not a generic
+messaging dashboard or a collection of unrelated cards. Content stays central,
+navigation stays persistent, and actions stay close to the object they affect.
+The reference is the pinned web build `7e46da7`.
+
+### Layout
+
+- Use four clear layers: a narrow Home/Community rail, a conversation sidebar,
+  the central conversation, and an optional member/search/pins panel.
+- Home is first in the rail. The current user's profile/status control is
+  directly below it, followed by Community shortcuts, folders and discovery or
+  create/join actions.
+- Home contains Friends, Saved Notes and direct/group conversations. Selecting
+  a Community replaces that navigation with its banner/name, categorized
+  channels and Community-specific controls.
+- The member, search and pins panels attach to the conversation as side panels;
+  they are not separate destinations.
+- Keep the composer anchored to the bottom and the message stream continuous.
+  Do not turn ordinary messages into isolated dashboard cards.
+
+### Visual character
+
+- Dark and charcoal first, with layered dark surfaces that distinguish the rail,
+  sidebar, conversation and secondary panels.
+- Compact but readable. Favor clear spacing and small controls over oversized
+  cards, promotional layout or decorative content.
+- Restrained color. Use color mainly for identity, status, selection, unread
+  and mention counts, and destructive actions.
+- Round avatars, menus and controls purposefully, without making every region
+  a rounded card.
+- Keep typography, spacing, icons, hover/focus states and animation consistent.
+  The result should feel like a fast desktop application.
+
+### Interaction model
+
+- Common message actions are available on hover and through right-click.
+- Messages, channels, Communities and people have context-sensitive right-click
+  menus with only the actions the user is allowed to perform.
+- Search, pins, replies and member details preserve the conversation context.
+- Personal settings, Community/server settings and installation-wide Global
+  Settings remain separate.
+- Presence, mute, focus, DND, unread and mentioned states affect behavior as
+  well as appearance.
+- Mobile preserves the same hierarchy by turning rails and side panels into
+  overlays or drawers. It does not flatten the model into unrelated pages.
+
+### Identity and settings
+
+- Profiles expose avatar, display name, identity, presence, custom status, bio,
+  pronouns and background/banner.
+- The current-user control is the fast path for presence, custom status,
+  settings and account/session actions.
+- Personal settings use distinct User and Client destinations. Client settings
+  include voice/video, appearance, notifications, language and desktop options.
+  Bots, Feedback and Advanced remain discoverable destinations.
+- Moderation is contextual. Permitted users see role, timeout, kick, ban, report,
+  block and other member actions where the person is displayed.
 
 ## Status
 
@@ -59,4 +121,4 @@ original fork deployed.
 | Bots, webhooks | Missing | |
 | External/object media storage and at-rest file encryption options | Missing | Files are stored by the current ChaiM backend; the old deployment used S3-compatible storage and encrypted object uploads. |
 | Whitelabel application assets and instance branding | Missing | The old wrapper loaded a pinned assets submodule; custom assets were deployment preparation, not a complete self-hosted editor. |
-| Stoat look and feel | Missing | The current interface was built separately and doesn't match Stoat. |
+| Stoat layout, density, visual character and interaction model | Partial | The charcoal-first four-layer shell, Home conversation sidebar, status rail, attached search/pins panels and separate personal settings destinations exist. Categories/folders, complete Community/person menus and a full Stoat member/profile panel remain. |

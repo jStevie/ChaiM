@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Hash, MessagesSquare, Plus, Settings, SlidersHorizontal, X } from "lucide-react";
+import { Hash, MessagesSquare, Plus, Settings, SlidersHorizontal, StickyNote, X } from "lucide-react";
 import { api, channelTitle, errorMessage, type Channel, type Snapshot } from "../lib/chat";
 import { ActionForm, Avatar, ContextMenu, Mark, Modal } from "./Common";
 import { CommunityBar, CommunityEntry, CommunityHeading } from "./Communities";
@@ -25,6 +25,10 @@ export function ChannelSidebar({ state, select, close, children, refresh, home, 
   const mayCreate = flags.joinCreate && (me.identified || flags.guestCreate);
   const history = flags.history && current?.created_by === me.id && current.role === "owner";
   const listing = flags.listings && me.staff;
+  const activeCommunity = !home && current?.community_id;
+  const visibleCommunities = activeCommunity
+    ? state.communities.filter(item => item.id === activeCommunity)
+    : home ? [] : state.communities;
   async function action(run: () => Promise<void>) {
     setError("");
     try { await run(); } catch (cause) { setError(errorMessage(cause)); }
@@ -54,23 +58,39 @@ export function ChannelSidebar({ state, select, close, children, refresh, home, 
   return <>
     <CommunityBar state={state} select={select} home={home} openHome={openHome} refresh={refresh} />
     <aside className="sidebar">
-    <div className="bar"><Mark /><h2>ChaiM</h2>
+    <div className="bar sidebar-title"><Mark /><div><h2>{home ? "Home" : current?.community_id
+      ? state.communities.find(item => item.id === current.community_id)?.name : "ChaiM"}</h2>
+      <small>{home ? "Friends and conversations" : current?.direct || current?.private_group ? "Private conversation" : "Channels"}</small></div>
       <button className="icon mobile" aria-label="Close navigation" onClick={close}><X /></button></div>
     <div className="channels">
       {error && <p className="error" role="alert">{error}</p>}
-      {showCommunities && <CommunityEntry state={state} select={select} />}
-      <Friends state={state} select={select} refresh={refresh} />
-      {state.communities.map(community => <section key={community.id}>
+      {home && <>
+        <button className="sidebar-home-row" onClick={async () => select(await api<number>("notes", {}))}>
+          <StickyNote /><span>Saved Notes</span>
+        </button>
+        <Friends state={state} select={select} refresh={refresh} />
+        <div className="sidebar-section-heading"><h3>Direct messages</h3></div>
+        {state.channels.filter(c => c.direct || c.private_group).map(item)}
+        {state.channels.filter(c => c.direct || c.private_group).length === 0 &&
+          <p className="sidebar-empty">Use Friends or New conversation to start a private chat.</p>}
+        {showCommunities && <CommunityEntry state={state} select={select} />}
+        {flags.standalone && state.channels.some(standalone) && <>
+          <div className="sidebar-section-heading"><h3>Recent channels</h3></div>
+          {state.channels.filter(standalone).map(item)}
+        </>}
+      </>}
+      {!home && !activeCommunity && <Friends state={state} select={select} refresh={refresh} />}
+      {visibleCommunities.map(community => <section key={community.id}>
         <CommunityHeading community={community} state={state} refresh={refresh} select={select} />
         {state.channels.filter(c => c.community_id === community.id).map(item)}
       </section>)}
-      {flags.standalone && <>
+      {!home && flags.standalone && !activeCommunity && <>
         <div className="row"><h3>Your channels</h3>
           <button className="icon" aria-label={mayCreate ? "Join or create channel" : "Join channel"} onClick={() => setOpen(true)}><Plus /></button></div>
         {state.channels.filter(standalone).map(item)}
       </>}
-      {(flags.direct || flags.groups && me.identified) && <h3>Private conversations</h3>}
-      {state.channels.filter(c => c.direct || c.private_group).map(item)}
+      {!home && (flags.direct || flags.groups && me.identified) && !activeCommunity && <h3>Private conversations</h3>}
+      {!home && !activeCommunity && state.channels.filter(c => c.direct || c.private_group).map(item)}
       {flags.standalone && flags.listings && <button className="link" onClick={() => setDirectory(true)}>Browse listed channels</button>}
       {directory && flags.standalone && flags.listings && <Modal title="Listed channels" close={() => setDirectory(false)}>
         {!state.directory.length && <p>No channels are listed right now.</p>}
@@ -148,10 +168,12 @@ export function MyProfile({ state, live, refresh }: { state: Snapshot; live: boo
       {state.admin && <p>ChaiM Admin</p>}
       {!state.admin && state.sections.length > 0 && <p>Section Manager: {state.sections.join(", ")}</p>}
       {me.staff && <p>ChaiM Staff</p>}
-      <nav className="settings-tabs" aria-label="Personal settings">
-        {["User", "Client", "Bots", "Feedback", "Advanced"].map(tab =>
-          <button key={tab} aria-current={settingsTab === tab} onClick={() => setSettingsTab(tab)}>{tab}</button>)}
-      </nav>
+      <div className="personal-settings-layout">
+        <nav className="settings-tabs" aria-label="Personal settings">
+          {["User", "Client", "Bots", "Feedback", "Advanced"].map(tab =>
+            <button key={tab} aria-current={settingsTab === tab} onClick={() => setSettingsTab(tab)}>{tab}</button>)}
+        </nav>
+        <div className="personal-settings-page">
       {settingsTab === "User" && <>
       {me.identified && <ActionForm label="Save profile" submit={async fields => {
         await api("profile", { ...Object.fromEntries(fields),
@@ -234,6 +256,8 @@ export function MyProfile({ state, live, refresh }: { state: Snapshot; live: boo
         }}>Reset local client preferences</button>
         <a className="button" target="_blank" rel="noopener noreferrer" href="https://github.com/jStevie/chaim">View ChaiM source</a>
       </section>}
+        </div>
+      </div>
     </Modal>}
   </footer></>;
 }

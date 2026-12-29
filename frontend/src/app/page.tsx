@@ -31,7 +31,7 @@ export default function Home() {
   const [home, setHome] = useState(true);
   useEffect(() => {
     if (!state) return;
-    document.documentElement.dataset.theme = localStorage.getItem(`theme:${state.identity}`) || "light";
+    document.documentElement.dataset.theme = localStorage.getItem(`theme:${state.identity}`) || "dark";
     document.documentElement.dataset.compact = localStorage.getItem(`compact:${state.identity}`) === "yes" ? "yes" : "no";
   }, [state?.identity]);
   useEffect(() => {
@@ -62,7 +62,7 @@ export default function Home() {
     </div>
     <section className="chat">
       {warning}
-      {home ? <HomeView state={state} select={select} /> : channel ? <>
+      {home ? <HomeView state={state} select={select} navigate={() => setMenu(true)} /> : channel ? <>
         <ChatHeader key={channel.id} channel={channel} messages={state.messages} pins={state.flags.pins ? state.pins : undefined}
           searchEnabled={state.flags.search} navigate={() => setMenu(true)}
           members={() => setMembers(current => !(current ?? window.innerWidth >= 1100))}>

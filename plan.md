@@ -73,6 +73,36 @@ The next UI audit and implementation must include, at minimum:
   navigation density, member/profile presentation, message actions, modals,
   typography, spacing, responsive behavior and recognizable icon language.
 
+## Stoat UX target
+
+Use the [feature baseline UX profile](FEATURE_BASELINE.md#stoat-ux-profile) as
+the acceptance target for every interface release. The target is:
+
+- A compact, dark-first, application-like chat layout, not a marketing site or
+  generic dashboard.
+- Four persistent layers: Home/Community rail, conversation sidebar, central
+  conversation and an optional member/search/pins panel.
+- Home and the current-user/profile control at the top of the rail, followed by
+  Communities/folders and discovery/create/join controls.
+- Home navigation for Friends, Saved Notes and direct/group conversations;
+  Community navigation for its categorized channels.
+- A continuous, readable message stream with an anchored composer. Ordinary
+  messages are not independent rounded cards.
+- Context menus for messages, channels, Communities and people, with only
+  actions allowed by the current role and state.
+- Distinct visual states for selected, unread, mentioned, muted, presence and
+  notification behavior.
+- Rich profile and member surfaces with avatar, presence, status, bio, pronouns,
+  background/banner and contextual relationship/moderation actions.
+- Separate User, Client, Bots, Feedback, Advanced, Community and Global Settings
+  destinations.
+- Mobile rail/sidebar/panel drawers that preserve the hierarchy rather than
+  replacing it with unrelated pages.
+
+Visual styling alone does not satisfy this target. Each restored interaction
+must also implement permissions, persistence, live updates, storage/export,
+keyboard behavior and clear failures.
+
 ## Release plan
 
 1. **Complete the parity inventory**
@@ -94,10 +124,14 @@ The next UI audit and implementation must include, at minimum:
    - User, Client, Feedback and Advanced settings.
    - Reusable right-click menus.
    - Started: Home, Saved Notes, rail profile/status, persistent presence/custom
-     status, message/channel context menus, settings destinations, compact mode,
-     advanced copy/reset actions and PWA manifest/service worker.
-   - Remaining: Community/person menus, full settings contents, sessions,
-     account switching, notification preferences, folders and richer profile UI.
+     status, message/channel/Community/person menus, settings destinations,
+     compact mode, advanced copy/reset actions and PWA manifest/service worker.
+     The shared shell now uses the dark-first rail/sidebar/chat/panel model,
+     Home conversation navigation, attached search/pins panels and a vertical
+     personal-settings layout.
+   - Remaining: complete Community/person menu action coverage, full settings
+     contents, sessions, account switching, notification preferences, folders
+     and richer profile UI.
 3. **Restore Community and chat parity**
    - Invite-only entry and Community discovery.
    - Categories, richer roles/permissions, blocking, kicking, timeouts,
@@ -124,6 +158,11 @@ The next UI audit and implementation must include, at minimum:
    - Add focused backend, migration and frontend/browser tests.
    - Rebuild only the isolated `chaim-check` project for manual checks.
    - Update the maps and user/operator guides in the same change.
+   - Check the release against the UX profile at desktop and mobile widths,
+     not only against unit/API behavior.
+   - The first shared-shell release passed isolated desktop/mobile browser
+     checks for the dark four-layer Home rail, mobile drawer, attached
+     search/pins panel, contextual menus and split personal settings.
 
 ## What stays the same
 

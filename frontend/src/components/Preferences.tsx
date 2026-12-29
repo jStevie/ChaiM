@@ -24,8 +24,8 @@ export function Preferences({ user, flags }: { user: string; flags: Flags }) {
         localStorage.setItem(`theme:${user}`, event.target.value);
         document.documentElement.dataset.theme = event.target.value;
       }}>
-        <option value="light">Daylight</option>
         <option value="dark">Midnight</option>
+        <option value="light">Daylight</option>
         <option value="contrast">High contrast</option>
       </select>
     </label>}

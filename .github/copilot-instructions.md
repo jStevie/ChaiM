@@ -17,6 +17,19 @@ ChaiM must keep Stoat's features and much of its look and feel. The
 - Parity includes behavior and look-and-feel, not only labels or visible
   buttons. A feature is Present only after its permission, persistence, live
   update, storage/export and error behavior are implemented and tested.
+- For interface work, use the [Stoat UX profile](../FEATURE_BASELINE.md#stoat-ux-profile)
+  as the acceptance target. Preserve the four-layer model (Home/Community rail,
+  conversation sidebar, central chat, optional member/search/pins panel),
+  compact dark-first application character, persistent navigation, continuous
+  messages, anchored composer, contextual actions and distinct selection,
+  unread, mention, mute and presence states.
+- Put actions on the object they affect. Messages, channels, Communities and
+  people need permission-aware hover/right-click behavior; don't substitute
+  an unrelated settings form or generic dashboard card.
+- Keep Home, current-user profile/status, User Settings, Client Settings, Bots,
+  Feedback, Advanced, Community settings and installation Global Settings in
+  separate recognizable destinations. Preserve that hierarchy on mobile with
+  rail/sidebar/panel drawers rather than flattening it into unrelated pages.
 - The origin-branch audit requires invite-only registration, CAPTCHA, PWA
   behavior, web/mobile push, online GIFs, link/media proxying, whitelabel
   assets, separate avatar/background/icon/banner/emoji assets, external/object

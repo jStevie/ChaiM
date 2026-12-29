@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Home, Plus, Settings } from "lucide-react";
 import { api, type Community, type Snapshot } from "../lib/chat";
-import { ActionForm, Avatar, Modal } from "./Common";
+import { ActionForm, Avatar, ContextMenu, Modal } from "./Common";
 import type { Navigate } from "./Navigation";
 
 const presenceNames = { online: "Online", idle: "Idle", focus: "Focus", dnd: "Do not disturb", invisible: "Invisible" };
@@ -13,6 +13,7 @@ export function CommunityBar({ state, select, home, openHome, refresh }: {
   const [presence, setPresence] = useState(state.me.presence);
   const [status, setStatus] = useState(state.me.status);
   const [saved, setSaved] = useState(false);
+  const [menu, setMenu] = useState<{ community: typeof state.communities[number]; x: number; y: number }>();
   return <nav className="community-rail" aria-label="Communities">
     <button className="rail-home" aria-current={home} aria-label="Home" title="Home" onClick={openHome}><Home /></button>
     <button className={`rail-profile presence-${state.me.presence}`} aria-label="Your status and profile"
@@ -25,12 +26,25 @@ export function CommunityBar({ state, select, home, openHome, refresh }: {
       const unread = channels.reduce((n, c) => n + c.unread, 0);
       const mentioned = state.flags.mentions && channels.some(c => c.mentions > 0);
       return <button key={community.id} title={community.name} aria-label={community.name}
-        aria-current={channels.some(c => c.id === state.active)} disabled={!channels.length} onClick={() => select(channels[0].id)}>
+        aria-current={channels.some(c => c.id === state.active)} disabled={!channels.length} onClick={() => select(channels[0].id)}
+        onContextMenu={event => {
+          event.preventDefault();
+          setMenu({ community, x: event.clientX, y: event.clientY });
+        }}>
         {community.name.slice(0, 2).toUpperCase()}
         {state.flags.communityUnread && unread > 0 ? <b className={mentioned ? "mention-count" : undefined}>{unread}</b>
           : mentioned && <b className="mention-count" aria-label="Unread mentions">@</b>}
       </button>;
     })}
+    {menu && <ContextMenu x={menu.x} y={menu.y} close={() => setMenu(undefined)} actions={[
+      { label: `Open ${menu.community.name}`, run: () => {
+        const channel = state.channels.find(c => c.community_id === menu.community.id);
+        if (channel) select(channel.id);
+      } },
+      { label: "Copy invitation", disabled: !state.flags.copyInvite, run: () => {
+        void navigator.clipboard.writeText(menu.community.invite);
+      } },
+    ]} />}
     {profile && <Modal title="Status and profile" close={() => setProfile(false)}>
       <p>Signed in as <strong>@{state.me.primary_nickname ?? state.me.username}</strong></p>
       {saved && <p role="status">Status saved.</p>}
